@@ -69,6 +69,11 @@ alter table public.rider_transponders enable row level security;
 alter table public.sessions enable row level security;
 alter table public.timing_results enable row level security;
 
+-- The importer uses the server-only service_role key. RLS stays enabled;
+-- these grants allow its REST upserts without exposing write access to anon.
+grant usage on schema public to service_role;
+grant select, insert, update on public.tracks, public.riders, public.rider_transponders, public.sessions, public.timing_results to service_role;
+
 create policy "Public can read tracks" on public.tracks for select to anon, authenticated using (true);
 create policy "Public can read sessions" on public.sessions for select to anon, authenticated using (true);
 create policy "Public can read timing results" on public.timing_results for select to anon, authenticated using (true);

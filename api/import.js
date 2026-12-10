@@ -38,7 +38,7 @@ export default async function handler(req, res) {
     // Revisit recent events for late result changes, then work backward through history in small chunks.
     const recent = events.slice(0, 5);
     const backfill = events.slice(5).filter((e) => !knownIds.has(e.eventId)).slice(0, 8);
-    const openNormandie = events.find((e) => /CAEN BMX INDOOR 2026 - JOUR 1/i.test(e.eventName || '')) || { eventId: '695fc99bed8035ec95feae7a', eventName: 'CAEN BMX INDOOR 2026 - Jour 1', eventDate: '2026-02-28' };
+    const openNormandie = events.find((e) => /OPEN DE NORMANDIE 2026/i.test(e.eventName || '')) || { eventId: '6996ddc7671918eed59b2985', eventName: 'OPEN DE NORMANDIE 2026', eventDate: '2026-02-28' };
     const selected = [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, e])).values()];
     let importedEvents = 0, riderCount = 0, resultCount = 0;
     for (const summary of selected) {
@@ -71,7 +71,7 @@ export default async function handler(req, res) {
       await upsert('rider_transponders', [...transponders.values()], 'transponder_number,rider_id');
       const title = event.eventSummary?.eventName || summary.eventName || 'Compétition FFC';
       const suffix = /\s[-–]\s(.+)$/.exec(title)?.[1]?.trim() || null;
-      const trackName = /CHAMPIONNATS DE FRANCE 2026/i.test(title) ? 'BESANÇON' : /^jour\s+\d+$/i.test(suffix || '')
+      const trackName = /OPEN DE NORMANDIE 2026/i.test(title) ? 'CAEN' : /CHAMPIONNATS DE FRANCE 2026/i.test(title) ? 'BESANÇON' : /^jour\s+\d+$/i.test(suffix || '')
         ? (event.eventSummary?.trackName || event.eventSummary?.location || event.eventSummary?.venue || (/\bCAEN\b/i.test(title) ? 'CAEN' : null))
         : suffix;
       const tracks = trackName ? await upsert('tracks', [{ name: trackName, source_org_code: 'ffc' }], 'name,source_org_code') : [];

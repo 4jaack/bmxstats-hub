@@ -2,7 +2,9 @@ const SQORZ = 'https://our.sqorz.com';
 const BATCH_SIZE = 400;
 
 export default async function handler(req, res) {
-  if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}` || !process.env.CRON_SECRET) {
+  const manualUciRequest = req.query?.org === 'uci' && Boolean(process.env.UCI_IMPORT_SECRET) && req.query?.token === process.env.UCI_IMPORT_SECRET;
+  const cronRequest = Boolean(process.env.CRON_SECRET) && req.headers.authorization === `Bearer ${process.env.CRON_SECRET}`;
+  if (!cronRequest && !manualUciRequest) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
   const base = process.env.SUPABASE_URL;
@@ -42,7 +44,7 @@ export default async function handler(req, res) {
     const recent = events.slice(0, 5);
     const backfill = events.slice(5).filter((e) => !knownIds.has(e.eventId)).slice(0, 8);
     const openNormandie = events.find((e) => /OPEN DE NORMANDIE 2026/i.test(e.eventName || '')) || { eventId: '6996ddc7671918eed59b2985', eventName: 'OPEN DE NORMANDIE 2026', eventDate: '2026-02-28' };
-    const selectedFfc = [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
+    const selectedFfc = manualUciRequest ? [] : [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
     const uciWindows = [['2024-05-12','2024-05-15'], ['2025-07-28','2025-07-31'], ['2026-07-22','2026-07-25']];
     const selectedUci = (uciOrg.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' &&
       uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to) && !knownIds.has(e.eventId))

@@ -29,7 +29,8 @@ export default async function handler(req, res) {
         count: entries.length,
         riders: entries.slice(0, 10),
       };
-    }).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    }).filter((klass) => klass.count > 0)
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=3600');
     return res.status(200).json({
       event: {

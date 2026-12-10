@@ -38,7 +38,8 @@ export default async function handler(req, res) {
     // Revisit recent events for late result changes, then work backward through history in small chunks.
     const recent = events.slice(0, 5);
     const backfill = events.slice(5).filter((e) => !knownIds.has(e.eventId)).slice(0, 8);
-    const selected = [...new Map([...recent, ...backfill].map((e) => [e.eventId, e])).values()];
+    const openNormandie = events.find((e) => /CAEN BMX INDOOR 2026 - JOUR 1/i.test(e.eventName || '')) || { eventId: '695fc99bed8035ec95feae7a', eventName: 'CAEN BMX INDOOR 2026 - Jour 1', eventDate: '2026-02-28' };
+    const selected = [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, e])).values()];
     let importedEvents = 0, riderCount = 0, resultCount = 0;
     for (const summary of selected) {
       const response = await fetch(`${SQORZ}/json/event/${summary.eventId}`, { headers: { accept: 'application/json' } });

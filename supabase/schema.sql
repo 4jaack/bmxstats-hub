@@ -136,6 +136,7 @@ as $$
     and s.session_type='competition'
     and tr.timing_point=requested_point
     and requested_point in ('start','full_lap')
+    and (requested_point <> 'start' or tr.time_ms >= 500)
   group by r.id, concat_ws(' ', r.first_name, r.last_name), r.club, coalesce(nullif(btrim(tr.rider_class),''),'Non classé')
   order by coalesce(nullif(btrim(tr.rider_class),''),'Non classé'), min(tr.time_ms), concat_ws(' ',r.first_name,r.last_name);
 $$;

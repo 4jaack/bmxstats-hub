@@ -47,9 +47,11 @@ export default async function handler(req, res) {
     const openNormandie = events.find((e) => /OPEN DE NORMANDIE 2026/i.test(e.eventName || '')) || { eventId: '6996ddc7671918eed59b2985', eventName: 'OPEN DE NORMANDIE 2026', eventDate: '2026-02-28' };
     const selectedFfc = manualUciRequest ? [] : [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
     const uciWindows = [['2024-05-12','2024-05-15'], ['2025-07-28','2025-07-31'], ['2026-07-22','2026-07-25']];
-    const selectedUci = (uciOrg.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' &&
-      uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to) && !knownIds.has(e.eventId))
-      .sort((a,b) => b.eventDate.localeCompare(a.eventDate)).slice(0,4).map((e) => ({ ...e, orgCode: 'uci' }));
+    const uciCandidates = (uciOrg.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' &&
+      uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to) && (manualUciRequest || !knownIds.has(e.eventId)))
+      .sort((a,b) => b.eventDate.localeCompare(a.eventDate));
+    const uciOffset = manualUciRequest ? Math.max(0, Number.parseInt(req.query?.offset || '0', 10) || 0) : 0;
+    const selectedUci = uciCandidates.slice(uciOffset, uciOffset + 4).map((e) => ({ ...e, orgCode: 'uci' }));
     const selected = [...selectedFfc, ...selectedUci];
     let importedEvents = 0, riderCount = 0, resultCount = 0;
     for (const summary of selected) {
@@ -98,7 +100,7 @@ export default async function handler(req, res) {
       if (!sessionId) continue;
       const results = new Map();
       for (const { rider, times } of competitors) {
-        const riderId = riderIds.get(String(rider.memberId));
+        const riderId = riderIds.get(orgCode === 'uci' ? `uci:${rider.memberId}` : String(rider.memberId));
         if (!riderId) continue;
         for (const detail of times) {
           const phase = [detail.phaseBlockCode, detail.phaseCode, detail.raceName].filter(Boolean).join(':');

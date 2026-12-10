@@ -61,7 +61,7 @@ for(const select of [session,point,track])select.addEventListener('change',rende
   points.forEach((p, i) => {
     const date = p.sessions?.session_date || '—';
     const stage = stageOf(p);
-    const title = esc((p.sessions?.title || date) + ' · ' + stage + ' · ' + fmt(p.time_ms));
+    const title = esc(date + ' · ' + (p.sessions?.title || 'Course') + ' · ' + stage + ' · ' + fmt(p.time_ms));
     svg += '<circle cx="' + x(i) + '" cy="' + y(p.time_ms) + '" r="5" fill="#c8f169" stroke="#1f5b42" stroke-width="2"><title>' + title + '</title></circle>';
     svg += '<text class="chart-label" text-anchor="middle" x="' + x(i) + '" y="' + (height - 13) + '">' + esc(stage) + '</text>';
   });

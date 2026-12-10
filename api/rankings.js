@@ -9,14 +9,14 @@ export default async function handler(req, res) {
     if (track) {
       const point = String(req.query?.point || 'start');
       if (!['start', 'full_lap'].includes(point)) return res.status(400).json({ message: 'Point de chronométrage invalide.' });
-      const response = await fetch(`${base}/rest/v1/rpc/get_track_rankings`, {
-        method: 'POST', headers, body: JSON.stringify({ requested_track: track, requested_point: point }),
+      const response = await fetch(`${base}/rest/v1/rpc/get_track_rankings_by_org`, {
+        method: 'POST', headers, body: JSON.stringify({ requested_track: track, requested_point: point, requested_org: String(req.query?.org || 'ffc') }),
       });
       if (!response.ok) return res.status(502).json({ message: 'Classement momentanément indisponible.' });
       return res.status(200).json({ rankings: await response.json() });
     }
 
-    const response = await fetch(`${base}/rest/v1/sessions?select=track_name&source=eq.sqorz&session_type=eq.competition&track_name=not.is.null&order=track_name.asc&limit=1000`, { headers });
+    const response = await fetch(`${base}/rest/v1/sessions?select=track_name&source=eq.sqorz&session_type=eq.competition&organization_code=eq.${String(req.query?.org || 'ffc')}&track_name=not.is.null&order=track_name.asc&limit=1000`, { headers });
     if (!response.ok) return res.status(502).json({ message: 'Liste des pistes momentanément indisponible.' });
     const sessions = await response.json();
     const tracks = [...new Set(sessions.map((row) => row.track_name).filter((name) => name && !/chabeuil/i.test(name)))].sort((a, b) => a.localeCompare(b, 'fr'));

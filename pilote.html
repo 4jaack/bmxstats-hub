@@ -17,16 +17,16 @@ for(const select of [session,point,track])select.addEventListener('change',rende
   );
     const stageOf = row => {
     const parts = String(row.source_result_id || '').split(':').slice(2, -1).filter(Boolean);
-    const stage = parts.reverse().find(x => /R\\s*\\d|1\\s*\\/\\s*[248]|demi|quart|finale?|manche/i.test(x));
+    const stage = parts.reverse().find(x => /R\s*\d|1\s*\/\s*[248]|demi|quart|finale?|manche/i.test(x));
     return stage || parts[0] || 'Course';
   };
   const stageOrder = label => {
-    const s=label.toLowerCase().replace(/\\s/g,'');
+    const s=label.toLowerCase().replace(/\s/g,'');
     if (/finale?$/.test(s)) return 90;
-    if (/demi/.test(s)||/1\\/2/.test(s)) return 70;
-    if (/quart/.test(s)||/1\\/4/.test(s)) return 60;
-    if (/1\\/8/.test(s)) return 50;
-    const r=/r(\\d+)/.exec(s); return r ? Number(r[1]) : 40;
+    if (/demi/.test(s)||/1\/2/.test(s)) return 70;
+    if (/quart/.test(s)||/1\/4/.test(s)) return 60;
+    if (/1\/8/.test(s)) return 50;
+    const r=/r(\d+)/.exec(s); return r ? Number(r[1]) : 40;
   };
   const points = [...pointRows].sort((a, b) =>
     String(a.sessions?.session_date || '').localeCompare(String(b.sessions?.session_date || '')) ||

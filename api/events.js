@@ -7,7 +7,7 @@ export default async function handler(req, res) {
     if (!response.ok) return res.status(502).json({ message: 'Sqorz ne répond pas.', events: [] });
     const account = await response.json();
     const events = (account.events || [])
-      .filter((event) => event.publish && event.eventDate)
+      .filter((event) => event.publish && event.eventDate && !/chabeuil/i.test(event.eventName || ''))
       .map(({ eventId, eventName, eventDate, eventEndDate, eventType, sportType, entered, status }) => ({
         eventId, eventName, eventDate, eventEndDate, eventType, sportType, entered, status,
       }))

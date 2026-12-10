@@ -87,6 +87,7 @@ export default async function handler(req, res) {
         if (!riderId) continue;
         for (const detail of times) {
           const phase = [detail.phaseBlockCode, detail.phaseCode, detail.raceName].filter(Boolean).join(':');
+          const stage = raceStage(detail);
           for (const [sourceKey, raw, point] of [['hill', detail.hillTime, 'start'], ['lap', detail.time, 'full_lap']]) {
             const timeMs = secondsToMs(raw);
             if (!timeMs || (point === 'start' && timeMs < 500)) continue;
@@ -94,6 +95,7 @@ export default async function handler(req, res) {
             results.set(sourceResultId, {
               session_id: sessionId, rider_id: riderId, timing_point: point, time_ms: timeMs,
               rider_class: detail.className || null, category: detail.category || null,
+              race_stage: stage.label, phase_order: stage.order, race_order: stage.raceOrder,
               source_result_id: sourceResultId,
             });
           }
@@ -109,6 +111,23 @@ export default async function handler(req, res) {
     console.error('Sqorz FFC import failed:', error);
     return res.status(502).json({ message: 'Sqorz import failed. Check server logs.' });
   }
+}
+
+function raceStage(detail) {
+  const code = String(detail.phaseCode || detail.phaseBlockCode || '').trim().toUpperCase();
+  let label = '—', order = 80;
+  let match = /(?:^|\\.)[MR]([1-3])$/.exec(code);
+  if (match) { label = 'R' + match[1]; order = 10 + Number(match[1]); }
+  else if (/32F$/.test(code)) { label = '32F'; order = 20; }
+  else if (/16F$/.test(code)) { label = '16F'; order = 30; }
+  else if (/8F$/.test(code)) { label = '8F'; order = 40; }
+  else if (/4F$/.test(code)) { label = '4F'; order = 50; }
+  else if (/2F$/.test(code)) { label = '2F'; order = 60; }
+  else if (/1F$/.test(code)) { label = '1F'; order = 70; }
+  else if (/LCQ/.test(code)) { label = 'LCQ'; order = 19; }
+  else if (/^TT/.test(code)) { label = 'TT'; order = 1; }
+  const raceOrder = Number(/([0-9]+)$/.exec(String(detail.raceName || ''))?.[1] || 0) || null;
+  return { label, order, raceOrder };
 }
 
 function secondsToMs(value) {

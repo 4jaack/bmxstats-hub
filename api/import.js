@@ -69,7 +69,10 @@ export default async function handler(req, res) {
       }
       await upsert('rider_transponders', [...transponders.values()], 'transponder_number,rider_id');
       const title = event.eventSummary?.eventName || summary.eventName || 'Compétition FFC';
-      const trackName = /\s[-–]\s(.+)$/.exec(title)?.[1]?.trim() || null;
+      const suffix = /\s[-–]\s(.+)$/.exec(title)?.[1]?.trim() || null;
+      const trackName = /^jour\s+\d+$/i.test(suffix || '')
+        ? (event.eventSummary?.trackName || event.eventSummary?.location || event.eventSummary?.venue || (/\bCAEN\b/i.test(title) ? 'CAEN' : null))
+        : suffix;
       const tracks = trackName ? await upsert('tracks', [{ name: trackName, source_org_code: 'ffc' }], 'name,source_org_code') : [];
       const sessionRows = await upsert('sessions', [{
         session_type: 'competition', title, track_name: trackName, track_id: tracks[0]?.id || null, session_date: event.eventSummary?.eventDate || summary.eventDate,
@@ -84,7 +87,7 @@ export default async function handler(req, res) {
         if (!riderId) continue;
         for (const detail of times) {
           const phase = [detail.phaseBlockCode, detail.phaseCode, detail.raceName].filter(Boolean).join(':');
-          for (const [sourceKey, raw, point] of [['hill', detail.hillTime, 'first_straight'], ['lap', detail.time, 'full_lap']]) {
+          for (const [sourceKey, raw, point] of [['hill', detail.hillTime, 'start'], ['lap', detail.time, 'full_lap']]) {
             const timeMs = secondsToMs(raw);
             if (!timeMs) continue;
             const sourceResultId = `${summary.eventId}:${rider.memberId}:${phase}:${sourceKey}`;

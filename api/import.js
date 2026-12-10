@@ -116,7 +116,7 @@ export default async function handler(req, res) {
 function raceStage(detail) {
   const code = String(detail.phaseCode || detail.phaseBlockCode || '').trim().toUpperCase();
   let label = '—', order = 80;
-  let match = /(?:^|\\.)[MR]([1-3])$/.exec(code);
+  let match = /[MR]([1-3])$/.exec(code);
   if (match) { label = 'R' + match[1]; order = 10 + Number(match[1]); }
   else if (/32F$/.test(code)) { label = '32F'; order = 20; }
   else if (/16F$/.test(code)) { label = '16F'; order = 30; }

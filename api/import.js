@@ -70,7 +70,7 @@ export default async function handler(req, res) {
       await upsert('rider_transponders', [...transponders.values()], 'transponder_number,rider_id');
       const title = event.eventSummary?.eventName || summary.eventName || 'Compétition FFC';
       const suffix = /\s[-–]\s(.+)$/.exec(title)?.[1]?.trim() || null;
-      const trackName = /^jour\s+\d+$/i.test(suffix || '')
+      const trackName = /CHAMPIONNATS DE FRANCE 2026/i.test(title) ? 'BESANÇON' : /^jour\s+\d+$/i.test(suffix || '')
         ? (event.eventSummary?.trackName || event.eventSummary?.location || event.eventSummary?.venue || (/\bCAEN\b/i.test(title) ? 'CAEN' : null))
         : suffix;
       const tracks = trackName ? await upsert('tracks', [{ name: trackName, source_org_code: 'ffc' }], 'name,source_org_code') : [];

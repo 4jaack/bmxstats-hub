@@ -1,0 +1,115 @@
+const SQORZ = 'https://our.sqorz.com';
+const BATCH_SIZE = 400;
+
+export default async function handler(req, res) {
+  if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}` || !process.env.CRON_SECRET) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+  const base = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base || !key) return res.status(503).json({ message: 'Supabase import credentials are not configured.' });
+  const headers = { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' };
+  const db = async (path, options = {}) => {
+    const response = await fetch(`${base}/rest/v1/${path}`, { ...options, headers: { ...headers, ...options.headers } });
+    if (!response.ok) throw new Error(`Supabase request failed (${response.status}): ${await response.text()}`);
+    return response.status === 204 ? [] : response.json();
+  };
+  const upsert = async (table, rows, conflict) => {
+    const output = [];
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      const batch = rows.slice(i, i + BATCH_SIZE);
+      if (!batch.length) continue;
+      output.push(...await db(`${table}?on_conflict=${encodeURIComponent(conflict)}`, {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(batch),
+      }));
+    }
+    return output;
+  };
+  try {
+    const [orgResponse, known] = await Promise.all([
+      fetch(`${SQORZ}/json/org/ffc`, { headers: { accept: 'application/json' } }),
+      db('sessions?select=source_event_id&source=eq.sqorz&source_event_id=not.is.null&limit=10000'),
+    ]);
+    if (!orgResponse.ok) throw new Error('Sqorz FFC account is unavailable.');
+    const org = await orgResponse.json();
+    const knownIds = new Set(known.map((s) => s.source_event_id));
+    const events = (org.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' && e.eventId)
+      .sort((a, b) => b.eventDate.localeCompare(a.eventDate));
+    // Revisit recent events for late result changes, then work backward through history in small chunks.
+    const recent = events.slice(0, 5);
+    const backfill = events.slice(5).filter((e) => !knownIds.has(e.eventId)).slice(0, 8);
+    const selected = [...new Map([...recent, ...backfill].map((e) => [e.eventId, e])).values()];
+    let importedEvents = 0, riderCount = 0, resultCount = 0;
+    for (const summary of selected) {
+      const response = await fetch(`${SQORZ}/json/event/${summary.eventId}`, { headers: { accept: 'application/json' } });
+      if (!response.ok) continue;
+      const event = await response.json();
+      const detailByPerson = new Map();
+      for (const klass of event.classRanks || []) {
+        for (const rider of klass.competitorRankSummaries || []) {
+          if (!rider.memberId) continue;
+          const details = Array.isArray(rider.competitorRankDetails) ? rider.competitorRankDetails : [];
+          const times = details.filter((d) => secondsToMs(d.time) || secondsToMs(d.hillTime));
+          if (!times.length) continue;
+          const current = detailByPerson.get(String(rider.memberId)) || { rider, className: klass.className, category: klass.classCategory, times: [] };
+          current.times.push(...times.map((d) => ({ ...d, className: klass.className, category: klass.classCategory })));
+          detailByPerson.set(String(rider.memberId), current);
+        }
+      }
+      const competitors = [...detailByPerson.values()];
+      const riderRows = competitors.map(({ rider }) => ({
+        source_person_id: String(rider.memberId), first_name: rider.firstName || '', last_name: rider.lastName || '', club: rider.groupName || null,
+      }));
+      const savedRiders = await upsert('riders', riderRows, 'source_person_id');
+      const riderIds = new Map(savedRiders.map((r) => [String(r.source_person_id), r.id]));
+      const transponders = new Map();
+      for (const { rider } of competitors) if (rider.transponder && riderIds.has(String(rider.memberId))) {
+        const row = { transponder_number: String(rider.transponder).trim(), rider_id: riderIds.get(String(rider.memberId)) };
+        transponders.set(`${row.transponder_number}:${row.rider_id}`, row);
+      }
+      await upsert('rider_transponders', [...transponders.values()], 'transponder_number,rider_id');
+      const title = event.eventSummary?.eventName || summary.eventName || 'Compétition FFC';
+      const trackName = /\s[-–]\s(.+)$/.exec(title)?.[1]?.trim() || null;
+      const tracks = trackName ? await upsert('tracks', [{ name: trackName, source_org_code: 'ffc' }], 'name,source_org_code') : [];
+      const sessionRows = await upsert('sessions', [{
+        session_type: 'competition', title, track_name: trackName, track_id: tracks[0]?.id || null, session_date: event.eventSummary?.eventDate || summary.eventDate,
+        source: 'sqorz', source_event_id: summary.eventId,
+        source_url: `${SQORZ}/org/ffc/event/${summary.eventId}`,
+      }], 'source,source_event_id');
+      const sessionId = sessionRows[0]?.id;
+      if (!sessionId) continue;
+      const results = new Map();
+      for (const { rider, times } of competitors) {
+        const riderId = riderIds.get(String(rider.memberId));
+        if (!riderId) continue;
+        for (const detail of times) {
+          const phase = [detail.phaseBlockCode, detail.phaseCode, detail.raceName].filter(Boolean).join(':');
+          for (const [sourceKey, raw, point] of [['hill', detail.hillTime, 'first_straight'], ['lap', detail.time, 'full_lap']]) {
+            const timeMs = secondsToMs(raw);
+            if (!timeMs) continue;
+            const sourceResultId = `${summary.eventId}:${rider.memberId}:${phase}:${sourceKey}`;
+            results.set(sourceResultId, {
+              session_id: sessionId, rider_id: riderId, timing_point: point, time_ms: timeMs,
+              rider_class: detail.className || null, category: detail.category || null,
+              source_result_id: sourceResultId,
+            });
+          }
+        }
+      }
+      const savedResults = await upsert('timing_results', [...results.values()], 'session_id,rider_id,timing_point,source_result_id');
+      importedEvents++;
+      riderCount += riderRows.length;
+      resultCount += savedResults.length;
+    }
+    return res.status(200).json({ importedEvents, ridersSeen: riderCount, timingResults: resultCount, backfillRemaining: Math.max(0, events.length - knownIds.size - backfill.length) });
+  } catch (error) {
+    console.error('Sqorz FFC import failed:', error);
+    return res.status(502).json({ message: 'Sqorz import failed. Check server logs.' });
+  }
+}
+
+function secondsToMs(value) {
+  const parsed = Number.parseFloat(String(value ?? '').replace(',', '.'));
+  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 1000) : null;
+}
+

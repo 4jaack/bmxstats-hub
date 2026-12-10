@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/import", "schedule": "15 4 * * *" }
+  ]
+}
+

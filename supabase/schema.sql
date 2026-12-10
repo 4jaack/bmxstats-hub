@@ -1,0 +1,109 @@
+-- Rider Timed Data — schéma initial Supabase
+create extension if not exists pgcrypto;
+
+create table if not exists public.tracks (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  city text,
+  source_org_code text,
+  created_at timestamptz not null default now(),
+  unique (name, source_org_code)
+);
+
+create table if not exists public.riders (
+  id uuid primary key default gen_random_uuid(),
+  first_name text not null,
+  last_name text not null,
+  club text,
+  source_person_id text unique,
+  created_at timestamptz not null default now()
+);
+
+-- Le numéro est conservé pour faire la recherche, mais aucune politique
+-- publique ne permet de lire cette table directement.
+create table if not exists public.rider_transponders (
+  id uuid primary key default gen_random_uuid(),
+  transponder_number text not null,
+  rider_id uuid not null references public.riders(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (transponder_number, rider_id)
+);
+create index if not exists rider_transponders_number_idx on public.rider_transponders (lower(transponder_number));
+
+create table if not exists public.sessions (
+  id uuid primary key default gen_random_uuid(),
+  track_id uuid references public.tracks(id) on delete set null,
+  session_type text not null check (session_type in ('competition','training')),
+  title text not null,
+  track_name text,
+  session_date date not null,
+  source text not null default 'sqorz',
+  source_event_id text,
+  source_url text,
+  created_at timestamptz not null default now(),
+  unique (source, source_event_id)
+);
+
+create table if not exists public.timing_results (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.sessions(id) on delete cascade,
+  rider_id uuid not null references public.riders(id) on delete cascade,
+  timing_point text not null check (timing_point in ('start','first_straight','full_lap','other')),
+  time_ms integer not null check (time_ms > 0),
+  rider_class text,
+  category text,
+  start_grid text,
+  source_result_id text,
+  created_at timestamptz not null default now(),
+  unique (session_id, rider_id, timing_point, source_result_id)
+);
+
+create index if not exists riders_name_idx on public.riders (lower(last_name), lower(first_name));
+create index if not exists sessions_track_date_idx on public.sessions (track_id, session_date desc);
+create index if not exists results_rider_idx on public.timing_results (rider_id, session_id);
+create index if not exists results_timing_point_idx on public.timing_results (timing_point, time_ms);
+
+alter table public.tracks enable row level security;
+alter table public.riders enable row level security;
+alter table public.rider_transponders enable row level security;
+alter table public.sessions enable row level security;
+alter table public.timing_results enable row level security;
+
+create policy "Public can read tracks" on public.tracks for select to anon, authenticated using (true);
+create policy "Public can read sessions" on public.sessions for select to anon, authenticated using (true);
+create policy "Public can read timing results" on public.timing_results for select to anon, authenticated using (true);
+revoke all on public.riders from anon, authenticated;
+
+-- Un transpondeur permet de retrouver son pilote sans jamais renvoyer le numéro.
+create or replace function public.search_riders(search_text text)
+returns table (id uuid, display_name text, club text)
+language sql stable security definer
+set search_path = public
+as $$
+  select distinct r.id,
+    concat_ws(' ', r.first_name, r.last_name) as display_name,
+    r.club
+  from public.riders r
+  left join public.rider_transponders t on t.rider_id = r.id
+  where concat_ws(' ', r.first_name, r.last_name) ilike '%' || search_text || '%'
+     or lower(regexp_replace(t.transponder_number, '[^a-z0-9]', '', 'g')) = lower(regexp_replace(search_text, '[^a-z0-9]', '', 'g'))
+     or (search_text ~ '[0-9]' and regexp_replace(t.transponder_number, '[^0-9]', '', 'g') like '%' || regexp_replace(search_text, '[^0-9]', '', 'g'))
+  order by display_name
+  limit 25;
+$$;
+revoke all on function public.search_riders(text) from public;
+grant execute on function public.search_riders(text) to anon, authenticated;
+
+create or replace function public.get_public_rider_profile(rider_uuid uuid)
+returns table (id uuid, first_name text, last_name text, club text)
+language sql stable security definer
+set search_path = public
+as $$
+  select r.id, r.first_name, r.last_name, r.club
+  from public.riders r
+  where r.id = rider_uuid
+  limit 1;
+$$;
+revoke all on function public.get_public_rider_profile(uuid) from public;
+grant execute on function public.get_public_rider_profile(uuid) to anon, authenticated;
+

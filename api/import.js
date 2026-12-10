@@ -67,13 +67,13 @@ export default async function handler(req, res) {
       }
       const competitors = [...detailByPerson.values()];
       const riderRows = competitors.map(({ rider }) => ({
-        source_person_id: `${orgCode}:${rider.memberId}`, first_name: rider.firstName || '', last_name: rider.lastName || '', club: rider.groupName || null,
+        source_person_id: orgCode === 'uci' ? `uci:${rider.memberId}` : String(rider.memberId), first_name: rider.firstName || '', last_name: rider.lastName || '', club: rider.groupName || null,
       }));
       const savedRiders = await upsert('riders', riderRows, 'source_person_id');
       const riderIds = new Map(savedRiders.map((r) => [String(r.source_person_id), r.id]));
       const transponders = new Map();
-      for (const { rider } of competitors) if (rider.transponder && riderIds.has(String(rider.memberId))) {
-        const row = { transponder_number: String(rider.transponder).trim(), rider_id: riderIds.get(`${orgCode}:${rider.memberId}`) };
+      for (const { rider } of competitors) if (rider.transponder && riderIds.has(orgCode === 'uci' ? `uci:${rider.memberId}` : String(rider.memberId))) {
+        const row = { transponder_number: String(rider.transponder).trim(), rider_id: riderIds.get(orgCode === 'uci' ? `uci:${rider.memberId}` : String(rider.memberId)) };
         transponders.set(`${row.transponder_number}:${row.rider_id}`, row);
       }
       await upsert('rider_transponders', [...transponders.values()], 'transponder_number,rider_id');

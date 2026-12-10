@@ -54,6 +54,9 @@ create table if not exists public.timing_results (
   category text,
   start_grid text,
   source_result_id text,
+  race_stage text,
+  phase_order integer,
+  race_order integer,
   created_at timestamptz not null default now(),
   unique (session_id, rider_id, timing_point, source_result_id)
 );
@@ -117,6 +120,37 @@ as $$
 $$;
 revoke all on function public.get_public_rider_profile(uuid) from public;
 grant execute on function public.get_public_rider_profile(uuid) to anon, authenticated;
+
+create or replace function public.get_public_rider_stats(rider_uuid uuid)
+returns table(start_top1 integer,start_top3 integer,start_top10 integer,arrival_top1 integer,arrival_top3 integer,arrival_top10 integer)
+language sql stable security invoker
+set search_path = public
+as $
+  with rider_sessions as (
+    select distinct session_id from public.timing_results where rider_id=rider_uuid
+  ),
+  ranked as (
+    select tr.rider_id,tr.timing_point,
+      rank() over (
+        partition by tr.session_id,tr.timing_point,coalesce(nullif(btrim(tr.rider_class),''),'Non classé'),tr.phase_order,tr.race_order
+        order by tr.time_ms asc
+      ) as place
+    from public.timing_results tr
+    join rider_sessions rs on rs.session_id=tr.session_id
+    where tr.timing_point in ('start','full_lap')
+      and (tr.timing_point <> 'start' or tr.time_ms >= 500)
+  )
+  select
+    count(*) filter(where timing_point='start' and place=1)::integer,
+    count(*) filter(where timing_point='start' and place<=3)::integer,
+    count(*) filter(where timing_point='start' and place<=10)::integer,
+    count(*) filter(where timing_point='full_lap' and place=1)::integer,
+    count(*) filter(where timing_point='full_lap' and place<=3)::integer,
+    count(*) filter(where timing_point='full_lap' and place<=10)::integer
+  from ranked where rider_id=rider_uuid;
+$;
+revoke all on function public.get_public_rider_stats(uuid) from public;
+grant execute on function public.get_public_rider_stats(uuid) to anon, authenticated;
 
 drop function if exists public.get_track_rankings(text,text);
 create function public.get_track_rankings(requested_track text, requested_point text)

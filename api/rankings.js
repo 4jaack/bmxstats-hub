@@ -5,6 +5,8 @@ export default async function handler(req, res) {
   const headers = { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' };
 
   try {
+    const organization = organization;
+    if (!['ffc', 'uci'].includes(organization)) return res.status(400).json({ message: 'Organisation invalide.' });
     const track = String(req.query?.track || '').trim();
     if (track) {
       const point = String(req.query?.point || 'start');

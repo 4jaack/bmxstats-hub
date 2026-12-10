@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     const response = await fetch(`${base}/rest/v1/sessions?select=track_name&source=eq.sqorz&session_type=eq.competition&track_name=not.is.null&order=track_name.asc&limit=1000`, { headers });
     if (!response.ok) return res.status(502).json({ message: 'Liste des pistes momentanément indisponible.' });
     const sessions = await response.json();
-    const tracks = [...new Set(sessions.map((row) => row.track_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const tracks = [...new Set(sessions.map((row) => row.track_name).filter((name) => name && !/chabeuil/i.test(name)))].sort((a, b) => a.localeCompare(b, 'fr'));
     return res.status(200).json({ tracks });
   } catch {
     return res.status(502).json({ message: 'Classement momentanément indisponible.' });

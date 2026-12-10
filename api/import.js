@@ -69,26 +69,28 @@ export default async function handler(req, res) {
         }
       }
       const competitors = [...detailByPerson.values()];
-      const existingFfcRiders = new Map();
-      if (orgCode === 'uci') {
-        const memberIds = [...new Set(competitors.map(({ rider }) => String(rider.memberId)))];
-        for (let i = 0; i < memberIds.length; i += 150) {
-          const batch = memberIds.slice(i, i + 150);
-          const found = await db(`riders?select=id,source_person_id,first_name,last_name,club&source_person_id=in.(${batch.join(',')})&limit=200`);
-          for (const existing of found) existingFfcRiders.set(String(existing.source_person_id), existing);
+      const existingRidersByMemberId = new Map();
+      const memberIds = [...new Set(competitors.map(({ rider }) => String(rider.memberId)))];
+      for (let i = 0; i < memberIds.length; i += 150) {
+        const batch = memberIds.slice(i, i + 150);
+        const sourceIds = orgCode === 'uci' ? batch : batch.map((id) => `uci:${id}`);
+        const found = await db(`riders?select=id,source_person_id,first_name,last_name,club&source_person_id=in.(${sourceIds.join(',')})&limit=200`);
+        for (const existing of found) {
+          const memberId = orgCode === 'uci' ? String(existing.source_person_id) : String(existing.source_person_id).replace(/^uci:/, '');
+          existingRidersByMemberId.set(memberId, existing);
         }
       }
       const riderSourceIds = new Map();
       const riderRows = competitors.map(({ rider }) => {
         const memberId = String(rider.memberId);
-        const existing = existingFfcRiders.get(memberId);
+        const existing = existingRidersByMemberId.get(memberId);
         const sourceId = existing?.source_person_id || (orgCode === 'uci' ? `uci:${memberId}` : memberId);
         riderSourceIds.set(memberId, sourceId);
         return {
           source_person_id: sourceId,
-          first_name: existing?.first_name || rider.firstName || '',
-          last_name: existing?.last_name || rider.lastName || '',
-          club: existing ? existing.club : (rider.groupName || null),
+          first_name: orgCode === 'ffc' ? (rider.firstName || existing?.first_name || '') : (existing?.first_name || rider.firstName || ''),
+          last_name: orgCode === 'ffc' ? (rider.lastName || existing?.last_name || '') : (existing?.last_name || rider.lastName || ''),
+          club: orgCode === 'ffc' ? (rider.groupName || existing?.club || null) : (existing ? existing.club : (rider.groupName || null)),
         };
       });
       const savedRiders = await upsert('riders', riderRows, 'source_person_id');

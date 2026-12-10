@@ -78,7 +78,7 @@ export default async function handler(req, res) {
       }
       await upsert('rider_transponders', [...transponders.values()], 'transponder_number,rider_id');
       const title = orgCode === 'uci'
-        ? `${event.eventSummary?.eventName || summary.eventName || 'World Challenge'} · ${({ '2024': 'Rock Hill', '2025': 'Copenhagen', '2026': 'Brisbane' })[String(summary.eventDate).slice(0,4)] || 'UCI'}`
+        ? `UCI BMX World Challenge ${String(summary.eventDate).slice(0,4)} · ${({ '2024': 'Rock Hill', '2025': 'Copenhagen', '2026': 'Brisbane' })[String(summary.eventDate).slice(0,4)] || 'UCI'}`
         : (event.eventSummary?.eventName || summary.eventName || 'Compétition FFC');
       const suffix = /\s[-–]\s(.+)$/.exec(title)?.[1]?.trim() || null;
       const trackName = orgCode === 'uci' ? ({ '2024': 'ROCK HILL', '2025': 'COPENHAGEN', '2026': 'BRISBANE' })[String(summary.eventDate).slice(0,4)] : /OPEN DE NORMANDIE 2026/i.test(title) ? 'CAEN' : /CHAMPIONNATS DE FRANCE 2026/i.test(title) ? 'BESANÇON' : /^jour\s+\d+$/i.test(suffix || '')
@@ -102,7 +102,7 @@ export default async function handler(req, res) {
           for (const [sourceKey, raw, point] of [['hill', detail.hillTime, 'start'], ['lap', detail.time, 'full_lap']]) {
             const timeMs = secondsToMs(raw);
             if (!timeMs || (point === 'start' && timeMs < 500)) continue;
-            const sourceResultId = `${summary.eventId}:${rider.memberId}:${phase}:${sourceKey}`;
+            const sourceResultId = `${summary.eventId}:${orgCode === 'uci' ? `${detail.className || ''}:` : ''}${rider.memberId}:${phase}:${sourceKey}`;
             results.set(sourceResultId, {
               session_id: sessionId, rider_id: riderId, timing_point: point, time_ms: timeMs,
               rider_class: detail.className || null, category: detail.category || null,

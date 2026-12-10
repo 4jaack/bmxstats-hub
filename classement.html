@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f3f5ef" />
+  <title>Classements BMX — Rider Timed Data</title>
+  <style>
+    :root{--ink:#17231e;--muted:#6d7770;--paper:#f3f5ef;--white:#fff;--line:#dce2d8;--green:#1f5b42;--lime:#c8f169;--shadow:0 12px 40px #17231e0c}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}a{color:inherit}.shell{max-width:1080px;margin:auto;padding:28px 28px 60px}header{display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font-weight:800;letter-spacing:-.03em}.mark{width:37px;height:37px;border-radius:12px;background:var(--green);display:grid;place-items:center;color:var(--lime);font-size:21px}.nav{color:var(--green);font-size:14px;font-weight:700;text-decoration:none}.hero{padding:42px 0 25px}.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--green);font-weight:750}.hero h1{font-size:clamp(38px,6vw,64px);line-height:1;letter-spacing:-.06em;margin:10px 0}.hero p{color:var(--muted);max-width:670px;margin:0}.filters{display:flex;gap:10px;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:18px;padding:17px;margin:12px 0 24px}.filters label{display:grid;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}select{min-width:190px;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff;color:var(--ink);font:inherit;font-size:14px}.note{font-size:12px;color:var(--muted);align-self:center;max-width:300px}.category{background:var(--white);border:1px solid var(--line);border-radius:16px;margin:14px 0;overflow:hidden}.category h2{margin:0;padding:14px 17px;background:#e8efe3;font-size:15px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:580px}th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px}th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);background:#fafbf8}tbody tr:last-child td{border-bottom:0}.rank{font-weight:800;color:var(--green);width:60px}.time{font-variant-numeric:tabular-nums;font-weight:800}.state{margin:22px 0;padding:24px;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--muted);background:#ffffffa8}.state[hidden]{display:none}
+    @media(max-width:640px){.shell{padding:20px 16px}.hero{padding-top:32px}.filters{display:grid;grid-template-columns:1fr}.filters label,select{width:100%}.note{max-width:none}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header><a class="brand" href="/"><span class="mark">↗</span><span>Rider Timed Data</span></a><a class="nav" href="/">← Recherche pilotes</a></header>
+    <section class="hero"><div class="eyebrow">BMX racing · FFC</div><h1>Classements par piste</h1><p>Compare les meilleurs temps de départ et de tour complet. Chaque classe de course a son propre classement, notamment Élites femmes et hommes.</p></section>
+    <section class="filters" aria-label="Filtres de classement">
+      <label>Piste<select id="track"><option value="">Chargement…</option></select></label>
+      <label>Chronométrage<select id="point"><option value="start">Départ</option><option value="full_lap">Tour complet</option></select></label>
+      <label>Catégorie<select id="category"><option value="all">Toutes les catégories</option></select></label>
+      <p class="note">Le classement utilise le meilleur temps de chaque pilote sur la piste, regroupé par classe.</p>
+    </section>
+    <div id="state" class="state">Chargement des classements…</div>
+    <div id="rankings"></div>
+  </main>
+  <script>
+    const trackSelect=document.querySelector('#track'),pointSelect=document.querySelector('#point'),categorySelect=document.querySelector('#category'),state=document.querySelector('#state'),container=document.querySelector('#rankings');
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const formatTime=ms=>(Number(ms)/1000).toFixed(3).replace('.',',')+' s';
+    let rows=[];
+    async function loadRanking(){
+      container.innerHTML='';state.hidden=false;state.textContent='Chargement du classement…';
+      if(!trackSelect.value){state.textContent='Aucune piste disponible.';return}
+      try{
+        const url='/api/rankings?track='+encodeURIComponent(trackSelect.value)+'&point='+encodeURIComponent(pointSelect.value);
+        const response=await fetch(url),data=await response.json();if(!response.ok)throw new Error(data.message||'Classement indisponible.');
+        rows=data.rankings||[];
+        const categories=[...new Set(rows.map(r=>r.rider_class||'Non classé'))].sort((a,b)=>a.localeCompare(b,'fr'));
+        const oldCategory=categorySelect.value;
+        categorySelect.innerHTML='<option value="all">Toutes les catégories</option>'+categories.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+        if(categories.includes(oldCategory))categorySelect.value=oldCategory;
+        render();
+      }catch(e){state.hidden=false;state.textContent=e.message||'Classement indisponible.'}
+    }
+    function render(){
+      const selected=categorySelect.value;
+      const filtered=rows.filter(r=>selected==='all'||(r.rider_class||'Non classé')===selected);
+      if(!filtered.length){container.innerHTML='';state.hidden=false;state.textContent='Aucun chrono de classement pour cette sélection.';return}
+      state.hidden=true;
+      const groups=new Map();for(const row of filtered){const key=row.rider_class||'Non classé';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row)}
+      container.innerHTML=[...groups].map(([name,list])=>'<section class="category"><h2>'+esc(name)+'</h2><div class="tablewrap"><table><thead><tr><th>Place</th><th>Pilote</th><th>Club</th><th>Meilleur temps</th><th>Événements</th></tr></thead><tbody>'+list.map((r,i)=>'<tr><td class="rank">'+(i+1)+'</td><td><a href="/pilote.html?id='+encodeURIComponent(r.rider_id)+'">'+esc(r.display_name)+'</a></td><td>'+esc(r.club||'—')+'</td><td class="time">'+formatTime(r.best_time_ms)+'</td><td>'+Number(r.events_count||0)+'</td></tr>').join('')+'</tbody></table></div></section>').join('');
+    }
+    trackSelect.addEventListener('change',loadRanking);pointSelect.addEventListener('change',loadRanking);categorySelect.addEventListener('change',render);
+    fetch('/api/rankings').then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.message||'Pistes indisponibles.');const tracks=data.tracks||[];trackSelect.innerHTML=tracks.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');if(!tracks.length){state.textContent='Aucune piste avec des résultats importés.';return}loadRanking()}).catch(e=>{state.textContent=e.message||'Impossible de charger les pistes.'});
+  </script>
+</body>
+</html>
+

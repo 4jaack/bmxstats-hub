@@ -20,7 +20,7 @@ export default async function handler(req, res) {
           rank: Number.isFinite(parsedRank) && parsedRank > 0 ? parsedRank : index + 1,
           name: [rider.firstName, rider.lastName].filter(Boolean).join(' ').trim() || 'Pilote',
           club: rider.groupName || null,
-          startMs: bestTime(details.map((item) => item.hillTime)),
+          startMs: bestStartTime(details.map((item) => item.hillTime)),
           lapMs: bestTime(details.map((item) => item.time)),
         };
       }).sort((a, b) => a.rank - b.rank);
@@ -45,6 +45,11 @@ export default async function handler(req, res) {
   } catch {
     return res.status(502).json({ message: 'Résultats Sqorz momentanément indisponibles.' });
   }
+}
+
+function bestStartTime(values) {
+  const valid = values.filter((value) => Number.parseFloat(String(value ?? '').replace(',', '.')) >= 0.5);
+  return bestTime(valid);
 }
 
 function bestTime(values) {

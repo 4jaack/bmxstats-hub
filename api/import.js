@@ -1,3 +1,4 @@
+// Keep UCI imports scoped to Challenge championship events.
 const SQORZ = 'https://our.sqorz.com';
 const BATCH_SIZE = 400;
 

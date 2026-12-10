@@ -3,9 +3,7 @@ const SQORZ = 'https://our.sqorz.com';
 const BATCH_SIZE = 400;
 
 export default async function handler(req, res) {
-  const manualUciRequest = req.query?.org === 'uci' && Boolean(process.env.UCI_IMPORT_SECRET) && req.query?.token === process.env.UCI_IMPORT_SECRET;
-  const cronRequest = Boolean(process.env.CRON_SECRET) && req.headers.authorization === `Bearer ${process.env.CRON_SECRET}`;
-  if (!cronRequest && !manualUciRequest) {
+  if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}` || !process.env.CRON_SECRET) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
   const base = process.env.SUPABASE_URL;
@@ -45,13 +43,12 @@ export default async function handler(req, res) {
     const recent = events.slice(0, 5);
     const backfill = events.slice(5).filter((e) => !knownIds.has(e.eventId)).slice(0, 8);
     const openNormandie = events.find((e) => /OPEN DE NORMANDIE 2026/i.test(e.eventName || '')) || { eventId: '6996ddc7671918eed59b2985', eventName: 'OPEN DE NORMANDIE 2026', eventDate: '2026-02-28' };
-    const selectedFfc = manualUciRequest ? [] : [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
+    const selectedFfc = [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
     const uciWindows = [['2024-05-12','2024-05-15'], ['2025-07-28','2025-07-31'], ['2026-07-22','2026-07-25']];
     const uciCandidates = (uciOrg.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' &&
-      uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to) && (manualUciRequest || !knownIds.has(e.eventId)))
+      uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to) && !knownIds.has(e.eventId))
       .sort((a,b) => b.eventDate.localeCompare(a.eventDate));
-    const uciOffset = manualUciRequest ? Math.max(0, Number.parseInt(req.query?.offset || '0', 10) || 0) : 0;
-    const selectedUci = uciCandidates.slice(uciOffset, uciOffset + 4).map((e) => ({ ...e, orgCode: 'uci' }));
+    const selectedUci = uciCandidates.slice(0,4).map((e) => ({ ...e, orgCode: 'uci' }));
     const selected = [...selectedFfc, ...selectedUci];
     let importedEvents = 0, riderCount = 0, resultCount = 0;
     for (const summary of selected) {

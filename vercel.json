@@ -1,6 +1,12 @@
 {
   "crons": [
-    { "path": "/api/import", "schedule": "15 4 * * *" }
+    {
+      "path": "/api/import",
+      "schedule": "15 4 * * *"
+    },
+    {
+      "path": "/api/import-training",
+      "schedule": "45 4 * * *"
+    }
   ]
 }
-

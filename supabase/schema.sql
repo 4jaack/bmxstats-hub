@@ -118,3 +118,27 @@ $$;
 revoke all on function public.get_public_rider_profile(uuid) from public;
 grant execute on function public.get_public_rider_profile(uuid) to anon, authenticated;
 
+drop function if exists public.get_track_rankings(text,text);
+create function public.get_track_rankings(requested_track text, requested_point text)
+returns table (rider_id uuid, display_name text, club text, rider_class text, category text, best_time_ms integer, events_count integer)
+language sql stable security definer
+set search_path = public
+as $$
+  select r.id, concat_ws(' ', r.first_name, r.last_name) as display_name, r.club,
+    coalesce(nullif(btrim(tr.rider_class),''),'Non classé') as rider_class,
+    max(tr.category) as category,
+    min(tr.time_ms)::integer as best_time_ms,
+    count(distinct s.id)::integer as events_count
+  from public.timing_results tr
+  join public.sessions s on s.id=tr.session_id
+  join public.riders r on r.id=tr.rider_id
+  where s.track_name=requested_track
+    and s.session_type='competition'
+    and tr.timing_point=requested_point
+    and requested_point in ('start','full_lap')
+  group by r.id, concat_ws(' ', r.first_name, r.last_name), r.club, coalesce(nullif(btrim(tr.rider_class),''),'Non classé')
+  order by coalesce(nullif(btrim(tr.rider_class),''),'Non classé'), min(tr.time_ms), concat_ws(' ',r.first_name,r.last_name);
+$$;
+revoke all on function public.get_track_rankings(text,text) from public;
+grant execute on function public.get_track_rankings(text,text) to anon, authenticated;
+

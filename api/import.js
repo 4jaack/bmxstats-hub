@@ -26,12 +26,15 @@ export default async function handler(req, res) {
     return output;
   };
   try {
-    const [orgResponse, known] = await Promise.all([
+    const [orgResponse, uciResponse, known] = await Promise.all([
       fetch(`${SQORZ}/json/org/ffc`, { headers: { accept: 'application/json' } }),
+      fetch(`${SQORZ}/json/org/ucibmxworlds`, { headers: { accept: 'application/json' } }),
       db('sessions?select=source_event_id&source=eq.sqorz&source_event_id=not.is.null&limit=10000'),
     ]);
     if (!orgResponse.ok) throw new Error('Sqorz FFC account is unavailable.');
+    if (!uciResponse.ok) throw new Error('Sqorz UCI account is unavailable.');
     const org = await orgResponse.json();
+    const uciOrg = await uciResponse.json();
     const knownIds = new Set(known.map((s) => s.source_event_id));
     const events = (org.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' && e.eventId)
       .sort((a, b) => b.eventDate.localeCompare(a.eventDate));
@@ -39,9 +42,14 @@ export default async function handler(req, res) {
     const recent = events.slice(0, 5);
     const backfill = events.slice(5).filter((e) => !knownIds.has(e.eventId)).slice(0, 8);
     const openNormandie = events.find((e) => /OPEN DE NORMANDIE 2026/i.test(e.eventName || '')) || { eventId: '6996ddc7671918eed59b2985', eventName: 'OPEN DE NORMANDIE 2026', eventDate: '2026-02-28' };
-    const selected = [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, e])).values()];
+    const selectedFfc = [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
+    const uciWindows = [['2024-05-12','2024-05-15'], ['2025-07-28','2025-07-31'], ['2026-07-22','2026-07-25']];
+    const selectedUci = (uciOrg.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' &&
+      uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to)).map((e) => ({ ...e, orgCode: 'uci' }));
+    const selected = [...selectedFfc, ...selectedUci];
     let importedEvents = 0, riderCount = 0, resultCount = 0;
     for (const summary of selected) {
+      const orgCode = summary.orgCode || 'ffc';
       const response = await fetch(`${SQORZ}/json/event/${summary.eventId}`, { headers: { accept: 'application/json' } });
       if (!response.ok) continue;
       const event = await response.json();
@@ -59,26 +67,28 @@ export default async function handler(req, res) {
       }
       const competitors = [...detailByPerson.values()];
       const riderRows = competitors.map(({ rider }) => ({
-        source_person_id: String(rider.memberId), first_name: rider.firstName || '', last_name: rider.lastName || '', club: rider.groupName || null,
+        source_person_id: `${orgCode}:${rider.memberId}`, first_name: rider.firstName || '', last_name: rider.lastName || '', club: rider.groupName || null,
       }));
       const savedRiders = await upsert('riders', riderRows, 'source_person_id');
       const riderIds = new Map(savedRiders.map((r) => [String(r.source_person_id), r.id]));
       const transponders = new Map();
       for (const { rider } of competitors) if (rider.transponder && riderIds.has(String(rider.memberId))) {
-        const row = { transponder_number: String(rider.transponder).trim(), rider_id: riderIds.get(String(rider.memberId)) };
+        const row = { transponder_number: String(rider.transponder).trim(), rider_id: riderIds.get(`${orgCode}:${rider.memberId}`) };
         transponders.set(`${row.transponder_number}:${row.rider_id}`, row);
       }
       await upsert('rider_transponders', [...transponders.values()], 'transponder_number,rider_id');
-      const title = event.eventSummary?.eventName || summary.eventName || 'Compétition FFC';
+      const title = orgCode === 'uci'
+        ? `${event.eventSummary?.eventName || summary.eventName || 'World Challenge'} · ${({ '2024': 'Rock Hill', '2025': 'Copenhagen', '2026': 'Brisbane' })[String(summary.eventDate).slice(0,4)] || 'UCI'}`
+        : (event.eventSummary?.eventName || summary.eventName || 'Compétition FFC');
       const suffix = /\s[-–]\s(.+)$/.exec(title)?.[1]?.trim() || null;
-      const trackName = /OPEN DE NORMANDIE 2026/i.test(title) ? 'CAEN' : /CHAMPIONNATS DE FRANCE 2026/i.test(title) ? 'BESANÇON' : /^jour\s+\d+$/i.test(suffix || '')
+      const trackName = orgCode === 'uci' ? ({ '2024': 'ROCK HILL', '2025': 'COPENHAGEN', '2026': 'BRISBANE' })[String(summary.eventDate).slice(0,4)] : /OPEN DE NORMANDIE 2026/i.test(title) ? 'CAEN' : /CHAMPIONNATS DE FRANCE 2026/i.test(title) ? 'BESANÇON' : /^jour\s+\d+$/i.test(suffix || '')
         ? (event.eventSummary?.trackName || event.eventSummary?.location || event.eventSummary?.venue || (/\bCAEN\b/i.test(title) ? 'CAEN' : null))
         : suffix;
-      const tracks = trackName ? await upsert('tracks', [{ name: trackName, source_org_code: 'ffc' }], 'name,source_org_code') : [];
+      const tracks = trackName ? await upsert('tracks', [{ name: trackName, source_org_code: orgCode }], 'name,source_org_code') : [];
       const sessionRows = await upsert('sessions', [{
-        session_type: 'competition', title, track_name: trackName, track_id: tracks[0]?.id || null, session_date: event.eventSummary?.eventDate || summary.eventDate,
+        session_type: 'competition', organization_code: orgCode, title, track_name: trackName, track_id: tracks[0]?.id || null, session_date: event.eventSummary?.eventDate || summary.eventDate,
         source: 'sqorz', source_event_id: summary.eventId,
-        source_url: `${SQORZ}/org/ffc/event/${summary.eventId}`,
+        source_url: `${SQORZ}/org/${orgCode === 'uci' ? 'ucibmxworlds' : 'ffc'}/event/${summary.eventId}`,
       }], 'source,source_event_id');
       const sessionId = sessionRows[0]?.id;
       if (!sessionId) continue;
@@ -88,7 +98,7 @@ export default async function handler(req, res) {
         if (!riderId) continue;
         for (const detail of times) {
           const phase = [detail.phaseBlockCode, detail.phaseCode, detail.raceName].filter(Boolean).join(':');
-          const stage = raceStage(detail);
+          const stage = raceStage(detail, orgCode);
           for (const [sourceKey, raw, point] of [['hill', detail.hillTime, 'start'], ['lap', detail.time, 'full_lap']]) {
             const timeMs = secondsToMs(raw);
             if (!timeMs || (point === 'start' && timeMs < 500)) continue;
@@ -109,16 +119,16 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ importedEvents, ridersSeen: riderCount, timingResults: resultCount, backfillRemaining: Math.max(0, events.length - knownIds.size - backfill.length) });
   } catch (error) {
-    console.error('Sqorz FFC import failed:', error);
+    console.error('Sqorz FFC/UCI import failed:', error);
     return res.status(502).json({ message: 'Sqorz import failed. Check server logs.' });
   }
 }
 
-function raceStage(detail) {
+function raceStage(detail, orgCode = 'ffc') {
   const code = String(detail.phaseCode || detail.phaseBlockCode || '').trim().toUpperCase();
   let label = '—', order = 80;
   let match = /[MR]([1-3])$/.exec(code);
-  if (match) { label = 'R' + match[1]; order = 10 + Number(match[1]); }
+  if (match) { label = code.startsWith('M') ? `M${match[1]}` : `R${match[1]}`; order = 10 + Number(match[1]); }
   else if (/32F$/.test(code)) { label = '32F'; order = 20; }
   else if (/16F$/.test(code)) { label = '16F'; order = 30; }
   else if (/8F$/.test(code)) { label = '8F'; order = 40; }

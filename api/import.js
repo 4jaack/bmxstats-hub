@@ -45,7 +45,8 @@ export default async function handler(req, res) {
     const selectedFfc = [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
     const uciWindows = [['2024-05-12','2024-05-15'], ['2025-07-28','2025-07-31'], ['2026-07-22','2026-07-25']];
     const selectedUci = (uciOrg.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' &&
-      uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to)).map((e) => ({ ...e, orgCode: 'uci' }));
+      uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to) && !knownIds.has(e.eventId))
+      .sort((a,b) => b.eventDate.localeCompare(a.eventDate)).slice(0,4).map((e) => ({ ...e, orgCode: 'uci' }));
     const selected = [...selectedFfc, ...selectedUci];
     let importedEvents = 0, riderCount = 0, resultCount = 0;
     for (const summary of selected) {
@@ -117,7 +118,7 @@ export default async function handler(req, res) {
       riderCount += riderRows.length;
       resultCount += savedResults.length;
     }
-    return res.status(200).json({ importedEvents, ridersSeen: riderCount, timingResults: resultCount, backfillRemaining: Math.max(0, events.length - knownIds.size - backfill.length) });
+    return res.status(200).json({ importedEvents, ridersSeen: riderCount, timingResults: resultCount, backfillRemaining: Math.max(0, events.length - knownIds.size - backfill.length), uciBackfillRemaining: Math.max(0, uciWindows.reduce((sum,[from,to]) => sum + (uciOrg.events || []).filter(e => e.eventDate >= from && e.eventDate <= to && e.publish && e.eventType === 'race' && e.sportType === 'bmx' && !knownIds.has(e.eventId)).length,0) - selectedUci.length) });
   } catch (error) {
     console.error('Sqorz FFC/UCI import failed:', error);
     return res.status(502).json({ message: 'Sqorz import failed. Check server logs.' });

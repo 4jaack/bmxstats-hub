@@ -101,14 +101,18 @@ $$;
 revoke all on function public.search_riders(text) from public;
 grant execute on function public.search_riders(text) to anon, authenticated;
 
-create or replace function public.get_public_rider_profile(rider_uuid uuid)
-returns table (id uuid, first_name text, last_name text, club text)
+drop function if exists public.get_public_rider_profile(uuid);
+create function public.get_public_rider_profile(rider_uuid uuid)
+returns table (id uuid, first_name text, last_name text, club text, transponders text[])
 language sql stable security definer
 set search_path = public
 as $$
-  select r.id, r.first_name, r.last_name, r.club
+  select r.id, r.first_name, r.last_name, r.club,
+    coalesce(array_agg(distinct t.transponder_number) filter (where t.transponder_number is not null), '{}'::text[]) as transponders
   from public.riders r
+  left join public.rider_transponders t on t.rider_id = r.id
   where r.id = rider_uuid
+  group by r.id
   limit 1;
 $$;
 revoke all on function public.get_public_rider_profile(uuid) from public;

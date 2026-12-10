@@ -11,14 +11,14 @@ export default async function handler(req, res) {
     if (track) {
       const point = String(req.query?.point || 'start');
       if (!['start', 'full_lap'].includes(point)) return res.status(400).json({ message: 'Point de chronométrage invalide.' });
-      const url = `${base}/rest/v1/rpc/get_track_rankings_by_org`;
+      const url = `${base}/rest/v1/rpc/get_track_rankings_page_by_org`;
       const rankings = [];
       const pageSize = 1000;
       for (let offset = 0; offset < 50000; offset += pageSize) {
         const response = await fetch(url, {
           method: 'POST',
-          headers: { ...headers, Range: `${offset}-${offset + pageSize - 1}` },
-          body: JSON.stringify({ requested_track: track, requested_point: point, requested_org: organization }),
+          headers,
+          body: JSON.stringify({ requested_track: track, requested_point: point, requested_org: organization, requested_offset: offset, requested_limit: pageSize }),
         });
         if (!response.ok) return res.status(502).json({ message: 'Classement momentanément indisponible.' });
         const page = await response.json();

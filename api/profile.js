@@ -10,7 +10,7 @@ export default async function handler(req, res) {
       fetch(`${base}/rest/v1/rpc/get_public_rider_profile`, {
         method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ rider_uuid: id }),
       }),
-      fetch(`${base}/rest/v1/timing_results?rider_id=eq.${id}&select=id,timing_point,time_ms,rider_class,category,start_grid,sessions(title,track_name,session_date,session_type,source_url,tracks(name))&order=sessions(session_date).desc`, { headers }),
+      fetch(`${base}/rest/v1/timing_results?rider_id=eq.${id}&select=id,session_id,timing_point,time_ms,rider_class,category,start_grid,sessions(title,track_name,session_date,session_type,source_url,tracks(name))&order=sessions(session_date).desc`, { headers }),
     ]);
     if (!riderResponse.ok || !resultsResponse.ok) return res.status(502).json({ message: 'Lecture du profil impossible.' });
     const [riders, results] = await Promise.all([riderResponse.json(), resultsResponse.json()]);

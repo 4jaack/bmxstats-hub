@@ -10,9 +10,9 @@ export default async function handler(req, res) {
       fetch(`${base}/rest/v1/rpc/get_public_rider_profile`, {
         method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ rider_uuid: id }),
       }),
-      fetch(`${base}/rest/v1/timing_results?rider_id=eq.${id}&select=id,session_id,timing_point,time_ms,rider_class,category,start_grid,source_result_id,race_stage,phase_order,race_order,sessions(title,track_name,session_date,session_type,source_url,tracks(name))&order=sessions(session_date).desc`, { headers }),
-      fetch(`${base}/rest/v1/rpc/get_public_rider_stats`, {
-        method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ rider_uuid: id }),
+      fetch(`${base}/rest/v1/timing_results?rider_id=eq.${id}&select=id,session_id,timing_point,time_ms,rider_class,category,start_grid,source_result_id,race_stage,phase_order,race_order,sessions(title,track_name,session_date,session_type,organization_code,source_url,tracks(name))&sessions.organization_code=eq.${String(req.query?.org || 'ffc')}&order=sessions(session_date).desc`, { headers }),
+      fetch(`${base}/rest/v1/rpc/get_public_rider_stats_by_org`, {
+        method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ rider_uuid: id, requested_org: String(req.query?.org || 'ffc') }),
       }),
     ]);
     if (!riderResponse.ok || !resultsResponse.ok || !statsResponse.ok) return res.status(502).json({ message: 'Lecture du profil impossible.' });

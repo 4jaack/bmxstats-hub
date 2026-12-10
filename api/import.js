@@ -89,7 +89,7 @@ export default async function handler(req, res) {
           const phase = [detail.phaseBlockCode, detail.phaseCode, detail.raceName].filter(Boolean).join(':');
           for (const [sourceKey, raw, point] of [['hill', detail.hillTime, 'start'], ['lap', detail.time, 'full_lap']]) {
             const timeMs = secondsToMs(raw);
-            if (!timeMs) continue;
+            if (!timeMs || (point === 'start' && timeMs < 500)) continue;
             const sourceResultId = `${summary.eventId}:${rider.memberId}:${phase}:${sourceKey}`;
             results.set(sourceResultId, {
               session_id: sessionId, rider_id: riderId, timing_point: point, time_ms: timeMs,

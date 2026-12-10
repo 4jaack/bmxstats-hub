@@ -73,6 +73,8 @@ alter table public.timing_results enable row level security;
 -- these grants allow its REST upserts without exposing write access to anon.
 grant usage on schema public to service_role;
 grant select, insert, update on public.tracks, public.riders, public.rider_transponders, public.sessions, public.timing_results to service_role;
+grant usage on schema public to anon, authenticated;
+grant select on public.tracks, public.sessions, public.timing_results to anon, authenticated;
 
 create policy "Public can read tracks" on public.tracks for select to anon, authenticated using (true);
 create policy "Public can read sessions" on public.sessions for select to anon, authenticated using (true);

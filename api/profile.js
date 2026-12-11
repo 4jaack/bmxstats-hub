@@ -24,8 +24,8 @@ export default async function handler(req, res) {
       }
     }
     const resultsUrl = `${base}/rest/v1/timing_results?rider_id=eq.${id}&select=id,session_id,timing_point,time_ms,club,rider_class,category,start_grid,source_result_id,race_stage,phase_order,race_order,sessions!inner(title,track_name,session_date,session_type,organization_code,source_url,tracks(name))&sessions.organization_code=eq.${organization}&order=sessions(session_date).desc`;
-    const [resultsResponse, clubsResponse, statsRows] = await Promise.all([
-      fetch(resultsUrl, { headers }),
+    const [results, clubsResponse, statsRows] = await Promise.all([
+      fetchProfileResults(resultsUrl, headers, organization === 'pinerivers'),
       fetch(`${base}/rest/v1/timing_results?rider_id=eq.${id}&club=not.is.null&select=club,sessions!inner(session_date,organization_code)&order=sessions(session_date).desc&limit=10000`, { headers }),
       organization === 'pinerivers'
         ? Promise.resolve([])
@@ -33,8 +33,8 @@ export default async function handler(req, res) {
             method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ rider_uuid: id, requested_org: organization }),
           }).then(async (response) => response.ok ? response.json() : null),
     ]);
-    if (!resultsResponse.ok || !clubsResponse.ok || statsRows === null) return res.status(502).json({ message: 'Lecture du profil impossible.' });
-    const [results, clubRows] = await Promise.all([resultsResponse.json(), clubsResponse.json()]);
+    if (results === null || !clubsResponse.ok || statsRows === null) return res.status(502).json({ message: 'Lecture du profil impossible.' });
+    const clubRows = await clubsResponse.json();
     const clubs = [];
     for (const row of clubRows) {
       const club = String(row.club || '').trim();
@@ -50,6 +50,22 @@ export default async function handler(req, res) {
 }
 
 
+
+async function fetchProfileResults(url, headers, paginate) {
+  if (!paginate) {
+    const response = await fetch(url, { headers });
+    return response.ok ? response.json() : null;
+  }
+  const rows = [];
+  const pageSize = 1000;
+  while (true) {
+    const response = await fetch(`${url},id.asc&limit=${pageSize}&offset=${rows.length}`, { headers });
+    if (!response.ok) return null;
+    const page = await response.json();
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
 
 const MY_SQORZ = 'https://my.sqorz.com';
 

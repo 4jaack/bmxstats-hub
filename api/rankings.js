@@ -32,8 +32,15 @@ export default async function handler(req, res) {
     const orgCodes = isAustralia ? ['australia', 'pinerivers'] : [organization];
     const source = isAustralia ? 'my.sqorz' : 'sqorz';
     const sessionType = isAustralia ? 'training' : 'competition';
-    const responses = await Promise.all(orgCodes.map((code) =>
-      fetch(`${base}/rest/v1/sessions?select=track_name&source=eq.${source}&session_type=eq.${sessionType}&organization_code=eq.${code}&track_name=not.is.null&order=track_name.asc&limit=1000`, { headers })
+    const filters = orgCodes.map((code) =>
+      `source=eq.${source}&session_type=eq.${sessionType}&organization_code=eq.${code}`
+    );
+    if (isAustralia) {
+      filters.push('source=eq.sqorz&session_type=eq.competition&organization_code=eq.pinerivers');
+      filters.push('source=eq.sqorz-board&session_type=eq.training&organization_code=eq.pinerivers');
+    }
+    const responses = await Promise.all(filters.map((filter) =>
+      fetch(`${base}/rest/v1/sessions?select=track_name&${filter}&track_name=not.is.null&order=track_name.asc&limit=1000`, { headers })
     ));
     if (responses.some((response) => !response.ok)) return res.status(502).json({ message: 'Liste des pistes momentanément indisponible.' });
     const sessions = (await Promise.all(responses.map((response) => response.json()))).flat();

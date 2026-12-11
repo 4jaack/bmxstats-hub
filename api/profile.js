@@ -8,7 +8,7 @@ export default async function handler(req, res) {
   if (!base || !key) return res.status(503).json({ message: 'Base Supabase non configurée.' });
   const headers = { apikey: key, authorization: `Bearer ${key}` };
   try {
-    const riderResponse = await fetch(\`\${base}/rest/v1/rpc/get_public_rider_profile\`, {
+    const riderResponse = await fetch(`${base}/rest/v1/rpc/get_public_rider_profile`, {
       method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ rider_uuid: id }),
     });
     if (!riderResponse.ok) return res.status(502).json({ message: 'Lecture du profil impossible.' });
@@ -21,13 +21,13 @@ export default async function handler(req, res) {
         // Keep cached profile data available when My Sqorz is temporarily unreachable.
       }
     }
-    const resultsUrl = \`\${base}/rest/v1/timing_results?rider_id=eq.\${id}&select=id,session_id,timing_point,time_ms,club,rider_class,category,start_grid,source_result_id,race_stage,phase_order,race_order,sessions!inner(title,track_name,session_date,session_type,organization_code,source_url,tracks(name))&sessions.organization_code=eq.\${organization}&order=sessions(session_date).desc\`;
+    const resultsUrl = `${base}/rest/v1/timing_results?rider_id=eq.${id}&select=id,session_id,timing_point,time_ms,club,rider_class,category,start_grid,source_result_id,race_stage,phase_order,race_order,sessions!inner(title,track_name,session_date,session_type,organization_code,source_url,tracks(name))&sessions.organization_code=eq.${organization}&order=sessions(session_date).desc`;
     const [resultsResponse, clubsResponse, statsRows] = await Promise.all([
       fetch(resultsUrl, { headers }),
-      fetch(\`\${base}/rest/v1/timing_results?rider_id=eq.\${id}&club=not.is.null&select=club,sessions!inner(session_date,organization_code)&sessions.organization_code=eq.ffc&order=sessions(session_date).desc&limit=10000\`, { headers }),
+      fetch(`${base}/rest/v1/timing_results?rider_id=eq.${id}&club=not.is.null&select=club,sessions!inner(session_date,organization_code)&sessions.organization_code=eq.ffc&order=sessions(session_date).desc&limit=10000`, { headers }),
       organization === 'pinerivers'
         ? Promise.resolve([])
-        : fetch(\`\${base}/rest/v1/rpc/get_public_rider_stats_by_org\`, {
+        : fetch(`${base}/rest/v1/rpc/get_public_rider_stats_by_org`, {
             method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ rider_uuid: id, requested_org: organization }),
           }).then(async (response) => response.ok ? response.json() : null),
     ]);
@@ -54,20 +54,20 @@ const MY_SQORZ = 'https://my.sqorz.com';
 async function importPineRiversTraining(base, serviceKey, riderId, transponders) {
   const numbers = [...new Set((transponders || []).map((value) => String(value).trim()).filter(Boolean))];
   if (!numbers.length) return;
-  const headers = { apikey: serviceKey, authorization: \`Bearer \${serviceKey}\`, 'content-type': 'application/json' };
+  const headers = { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, 'content-type': 'application/json' };
   const db = async (path, options = {}) => {
-    const response = await fetch(\`\${base}/rest/v1/\${path}\`, { ...options, headers: { ...headers, ...options.headers } });
-    if (!response.ok) throw new Error(\`Supabase request failed (\${response.status})\`);
+    const response = await fetch(`${base}/rest/v1/${path}`, { ...options, headers: { ...headers, ...options.headers } });
+    if (!response.ok) throw new Error(`Supabase request failed (${response.status})`);
     return response.status === 204 ? [] : response.json();
   };
-  const upsert = (table, rows, conflict) => db(\`\${table}?on_conflict=\${encodeURIComponent(conflict)}\`, {
+  const upsert = (table, rows, conflict) => db(`${table}?on_conflict=${encodeURIComponent(conflict)}`, {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
     body: JSON.stringify(rows),
   });
   const feeds = await Promise.all(numbers.map(async (number) => {
     try {
-      const response = await fetch(\`\${MY_SQORZ}/json/training/transponder/\${encodeURIComponent(number)}\`, { headers: { accept: 'application/json' } });
+      const response = await fetch(`${MY_SQORZ}/json/training/transponder/${encodeURIComponent(number)}`, { headers: { accept: 'application/json' } });
       if (!response.ok) return { number, events: [] };
       const data = await response.json();
       return { number, events: data.eventTrainingDetails || [] };
@@ -88,7 +88,7 @@ async function importPineRiversTraining(base, serviceKey, riderId, transponders)
       for (const track of tracks) {
         const trackName = String(track.trackName || 'Nolan Park').trim();
         const trackRows = await upsert('tracks', [{ name: trackName, source_org_code: 'pinerivers' }], 'name,source_org_code');
-        const sessionKey = \`\${detail.eventId}:\${track.trackId}\`;
+        const sessionKey = `${detail.eventId}:${track.trackId}`;
         const sessionRows = await upsert('sessions', [{
           session_type: 'training',
           organization_code: 'pinerivers',
@@ -98,7 +98,7 @@ async function importPineRiversTraining(base, serviceKey, riderId, transponders)
           session_date: detail.eventDate || null,
           source: 'my.sqorz',
           source_event_id: sessionKey,
-          source_url: \`\${MY_SQORZ}/training/transponder/\${encodeURIComponent(feed.number)}\`,
+          source_url: `${MY_SQORZ}/training/transponder/${encodeURIComponent(feed.number)}`,
         }], 'source,source_event_id');
         const sessionId = sessionRows[0]?.id;
         if (!sessionId) continue;
@@ -123,7 +123,7 @@ async function importPineRiversTraining(base, serviceKey, riderId, transponders)
               time_ms: Math.round(timeMs),
               rider_class: classInfo?.className || member.classCode || 'Entraînement',
               category: classInfo?.classType || null,
-              source_result_id: \`\${lap.lapId || lap.startNumber || 'lap'}:\${track.trackId}:\${index}\`,
+              source_result_id: `${lap.lapId || lap.startNumber || 'lap'}:${track.trackId}:${index}`,
               race_stage: null,
               phase_order: 0,
               race_order: Number(lap.startNumber) || null,

@@ -120,9 +120,10 @@ export default async function handler(req, res) {
         ['TROYES', /TROYES/], ['AVIGNON', /AVIGNON/], ['SARRIANS', /SARRIANS/],
         ['MOURS', /MOURS/], ['CAEN', /CAEN|NORMANDIE/], ['TOURS', /TOURS/]
       ].find(([, pattern]) => pattern.test(titleUpper))?.[0] || null;
-      const trackName = orgCode === 'uci'
+      const rawTrackName = orgCode === 'uci'
         ? ({ '2024': 'ROCK HILL', '2025': 'COPENHAGEN', '2026': 'BRISBANE' })[String(summary.eventDate).slice(0,4)]
         : summaryTrack || knownTrack || (/OPEN DE NORMANDIE 2026/i.test(title) ? 'CAEN' : /CHAMPIONNATS DE FRANCE 2026/i.test(title) ? 'BESANÇON' : suffix);
+      const trackName = /LA CHAPELLE(?:\s+(?:ST\.?\s+)?MESMIN)?/i.test(String(rawTrackName || '')) ? 'LA CHAPELLE' : rawTrackName;
       const tracks = trackName ? await upsert('tracks', [{ name: trackName, source_org_code: orgCode }], 'name,source_org_code') : [];
       const sessionRows = await upsert('sessions', [{
         session_type: 'competition', organization_code: orgCode, title, track_name: trackName, track_id: tracks[0]?.id || null, session_date: event.eventSummary?.eventDate || summary.eventDate,
@@ -144,7 +145,7 @@ export default async function handler(req, res) {
             const sourceResultId = `${summary.eventId}:${orgCode === 'uci' ? `${detail.className || ''}:` : ''}${rider.memberId}:${phase}:${sourceKey}`;
             results.set(sourceResultId, {
               session_id: sessionId, rider_id: riderId, timing_point: point, time_ms: timeMs,
-              rider_class: detail.className || null, category: detail.category || null,
+              rider_class: detail.className || null, category: normalizedCategory(detail.className, detail.category),
               race_stage: stage.label, phase_order: stage.order, race_order: stage.raceOrder,
               source_result_id: sourceResultId,
             });
@@ -185,3 +186,8 @@ function secondsToMs(value) {
   return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 1000) : null;
 }
 
+
+function normalizedCategory(className, category) {
+  if (/^(?:fille|garçon|garcon)\s+(?:15|16)\s+championnat$/i.test(String(className || '').trim())) return 'u17';
+  return category || null;
+}

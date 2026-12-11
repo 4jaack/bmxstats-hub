@@ -28,24 +28,16 @@ export default async function handler(req, res) {
       return res.status(200).json({ rankings });
     }
 
-    const isAustralia = organization === 'australia';
-    const orgCodes = isAustralia ? ['australia', 'pinerivers'] : [organization];
-    const source = isAustralia ? 'my.sqorz' : 'sqorz';
-    const sessionType = isAustralia ? 'training' : 'competition';
-    const filters = orgCodes.map((code) =>
-      `source=eq.${source}&session_type=eq.${sessionType}&organization_code=eq.${code}`
-    );
-    if (isAustralia) {
-      filters.push('source=eq.sqorz&session_type=eq.competition&organization_code=eq.pinerivers');
-      filters.push('source=eq.sqorz-board&session_type=eq.training&organization_code=eq.pinerivers');
-    }
-    const responses = await Promise.all(filters.map((filter) =>
-      fetch(`${base}/rest/v1/sessions?select=track_name&${filter}&track_name=not.is.null&order=track_name.asc&limit=1000`, { headers })
-    ));
-    if (responses.some((response) => !response.ok)) return res.status(502).json({ message: 'Liste des pistes momentanément indisponible.' });
-    const sessions = (await Promise.all(responses.map((response) => response.json()))).flat();
-    const tracks = [...new Set(sessions.map((row) => row.track_name).filter((name) => name && !/chabeuil/i.test(name)))].sort((a, b) => a.localeCompare(b, 'fr'));
-    return res.status(200).json({ tracks });
+    const response = await fetch(`${base}/rest/v1/rpc/get_track_ranking_points`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ requested_org: organization }),
+    });
+    if (!response.ok) return res.status(502).json({ message: 'Liste des pistes momentanément indisponible.' });
+    const available = (await response.json()).filter((row) => !/chabeuil/i.test(row.track_name));
+    const tracks = available.map((row) => row.track_name).sort((a, b) => a.localeCompare(b, 'fr'));
+    const pointsByTrack = Object.fromEntries(available.map((row) => [row.track_name, row.points]));
+    return res.status(200).json({ tracks, pointsByTrack });
   } catch {
     return res.status(502).json({ message: 'Classement momentanément indisponible.' });
   }

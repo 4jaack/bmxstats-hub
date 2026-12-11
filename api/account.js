@@ -45,6 +45,7 @@ export default async function handler(req, res) {
   res.setHeader('Vary', 'Cookie');
   const base = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_ANON_KEY;
+  const signupEnabled = process.env.ACCOUNT_SIGNUPS_ENABLED === 'true';
   if (!base || !key) return res.status(503).json({ message: 'Le service de compte est momentanément indisponible.' });
   const auth = async (path, body, accessToken) => {
     const response = await fetch(`${base}/auth/v1/${path}`, {
@@ -69,19 +70,19 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       if (accessToken) {
         const { response, data } = await auth('user', undefined, accessToken);
-        if (response.ok && data?.id) return res.status(200).json({ account: account(data) });
+        if (response.ok && data?.id) return res.status(200).json({ account: account(data), signupEnabled });
         if (response.status === 429 || response.status >= 500) return providerError(res, response, data);
       }
       if (refreshToken) {
         const { response, data } = await refresh();
         if (response.ok && data?.access_token && data.refresh_token && data.user?.id) {
           res.setHeader('Set-Cookie', sessionCookies(data));
-          return res.status(200).json({ account: account(data.user) });
+          return res.status(200).json({ account: account(data.user), signupEnabled });
         }
         if (response.status === 429 || response.status >= 500) return providerError(res, response, data);
       }
       if (accessToken || refreshToken) clearSession();
-      return res.status(200).json({ account: null });
+      return res.status(200).json({ account: null, signupEnabled });
     }
 
     if (req.method !== 'POST') {
@@ -92,6 +93,9 @@ export default async function handler(req, res) {
       return res.status(403).json({ message: 'Requête non autorisée.' });
     }
     const { action, code } = req.body || {};
+    if (action === 'signup' && !signupEnabled) {
+      return res.status(403).json({ message: 'Les inscriptions sont temporairement suspendues.' });
+    }
     if (action === 'logout') {
       try {
         let token = accessToken;

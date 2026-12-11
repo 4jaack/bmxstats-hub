@@ -92,6 +92,7 @@ const confirmationError = url.searchParams.has('error');
 if (url.search || url.hash) history.replaceState(null, '', url.pathname);
 try {
   const data = await request(confirmationCode ? { action: 'confirm', code: confirmationCode } : undefined);
+  document.querySelector('#account-modes').hidden = data.signupEnabled !== true;
   showAccount(data.account);
   showStatus(confirmationError ? 'Ce lien de confirmation est invalide ou a expiré.' : '', confirmationError);
 } catch (error) {

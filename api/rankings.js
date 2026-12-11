@@ -6,10 +6,10 @@ export default async function handler(req, res) {
 
   try {
     const organization = String(req.query?.org || 'ffc');
-    if (!['ffc', 'uci', 'australia'].includes(organization)) return res.status(400).json({ message: 'Organisation invalide.' });
+    if (!['ffc', 'uci', 'australia', 'usabmx'].includes(organization)) return res.status(400).json({ message: 'Organisation invalide.' });
     const track = String(req.query?.track || '').trim();
     if (track) {
-      const point = String(req.query?.point || 'start');
+      const point = String(req.query?.point || (organization === 'usabmx' ? 'full_lap' : 'start'));
       if (!['start', 'first_straight', 'full_lap'].includes(point)) return res.status(400).json({ message: 'Point de chronométrage invalide.' });
       const url = `${base}/rest/v1/rpc/get_track_rankings_page_by_org`;
       const rankings = [];

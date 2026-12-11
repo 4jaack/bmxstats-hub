@@ -6,7 +6,7 @@ export default async function handler(req, res) {
   const id = String(req.query?.id || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ message: 'Identifiant pilote invalide.' });
   const organization = String(req.query?.org || 'ffc');
-  if (!['ffc', 'uci', 'pinerivers'].includes(organization)) return res.status(400).json({ message: 'Organisation invalide.' });
+  if (!['ffc', 'uci', 'pinerivers', 'usabmx'].includes(organization)) return res.status(400).json({ message: 'Organisation invalide.' });
   const base = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_ANON_KEY;
   if (!base || !key) return res.status(503).json({ message: 'Base Supabase non configurée.' });

@@ -10,7 +10,7 @@ export default async function handler(req, res) {
     const track = String(req.query?.track || '').trim();
     if (track) {
       const point = String(req.query?.point || 'start');
-      if (!['start', 'full_lap'].includes(point)) return res.status(400).json({ message: 'Point de chronométrage invalide.' });
+      if (!['start', 'first_straight', 'full_lap'].includes(point)) return res.status(400).json({ message: 'Point de chronométrage invalide.' });
       const url = `${base}/rest/v1/rpc/get_track_rankings_page_by_org`;
       const rankings = [];
       const pageSize = 1000;

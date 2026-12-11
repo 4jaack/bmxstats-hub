@@ -42,29 +42,10 @@ for(const select of [session,point,track])select.addEventListener('change',rende
   let domainMin = Math.min(...values), domainMax = Math.max(...values);
   if (pointKey === 'start') {
     const windowMs = 150;
-    if (domainMax - domainMin > windowMs) {
-      const sorted = [...values].sort((a, b) => a - b);
-      const median = sorted[Math.floor(sorted.length / 2)];
-      let leftIndex = 0, bestCount = 0, bestStart = median - windowMs / 2, bestDistance = Infinity;
-      for (let rightIndex = 0; rightIndex < sorted.length; rightIndex++) {
-        while (sorted[rightIndex] - sorted[leftIndex] > windowMs) leftIndex++;
-        const count = rightIndex - leftIndex + 1;
-        const start = sorted[rightIndex] - windowMs;
-        const distance = Math.abs(start + windowMs / 2 - median);
-        if (count > bestCount || (count === bestCount && distance < bestDistance)) {
-          bestCount = count;
-          bestStart = start;
-          bestDistance = distance;
-        }
-      }
-      domainMin = bestStart;
-      domainMax = bestStart + windowMs;
-    } else {
-      const span = domainMax - domainMin;
-      const padding = Math.min(Math.max(span * 0.1, 15), (windowMs - span) / 2);
-      domainMin -= padding;
-      domainMax += padding;
-    }
+    const sorted = [...values].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    domainMin = median - windowMs / 2;
+    domainMax = median + windowMs / 2;
   }
   const spread = domainMax - domainMin || 1;
   const isVisible = value => pointKey !== 'start' || (value >= domainMin && value <= domainMax);
@@ -80,25 +61,17 @@ for(const select of [session,point,track])select.addEventListener('change',rende
   }
   svg += '<text class="chart-axis" text-anchor="middle" transform="rotate(-90 14 ' + (height / 2) + ')" x="14" y="' + (height / 2) + '">Temps (s)</text>';
   const paths = [];
-  let path = '', previousDate = null, previousVisible = false;
+  let path = '', previousVisibleDate = null;
   points.forEach((p, i) => {
+    if (!isVisible(Number(p.time_ms))) return;
     const date = p.sessions?.session_date || '—';
-    const visible = isVisible(Number(p.time_ms));
-    if (!visible) {
-      if (path) paths.push(path);
+    if (path && date !== previousVisibleDate) {
+      paths.push(path);
       path = '';
-      previousDate = date;
-      previousVisible = false;
-      return;
     }
-    if (i === 0 || date !== previousDate || !previousVisible) {
-      if (path) paths.push(path);
-      path = 'M' + x(i) + ' ' + y(p.time_ms);
-    } else {
-      path += ' L' + x(i) + ' ' + y(p.time_ms);
-    }
-    previousDate = date;
-    previousVisible = true;
+    if (!path) path = 'M' + x(i) + ' ' + y(p.time_ms);
+    else path += ' L' + x(i) + ' ' + y(p.time_ms);
+    previousVisibleDate = date;
   });
   if (path) paths.push(path);
   paths.forEach(d => {

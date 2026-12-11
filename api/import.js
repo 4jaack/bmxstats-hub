@@ -3,11 +3,9 @@ const SQORZ = 'https://our.sqorz.com';
 const BATCH_SIZE = 400;
 
 export default async function handler(req, res) {
-  const cronAuthorized = Boolean(process.env.CRON_SECRET) && req.headers.authorization === `Bearer ${process.env.CRON_SECRET}`;
-  const historyAuthorized = Boolean(process.env.FFC_HISTORY_IMPORT_TOKEN) && req.query?.history_token === process.env.FFC_HISTORY_IMPORT_TOKEN;
-  if (!cronAuthorized && !historyAuthorized) return res.status(401).json({ message: 'Unauthorized' });
-  const historyBatch = Number.parseInt(String(req.query?.history_batch ?? ''), 10);
-  const historyMode = historyAuthorized && Number.isInteger(historyBatch) && historyBatch >= 0;
+  if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}` || !process.env.CRON_SECRET) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
   const base = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) return res.status(503).json({ message: 'Supabase import credentials are not configured.' });
@@ -45,17 +43,13 @@ export default async function handler(req, res) {
     const recent = events.slice(0, 5);
     const backfill = events.slice(5).filter((e) => !knownIds.has(e.eventId)).slice(0, 8);
     const openNormandie = events.find((e) => /OPEN DE NORMANDIE 2026/i.test(e.eventName || '')) || { eventId: '6996ddc7671918eed59b2985', eventName: 'OPEN DE NORMANDIE 2026', eventDate: '2026-02-28' };
-    const allHistoryEvents = [...new Map([...events, openNormandie].map((e) => [e.eventId, e])).values()]
-      .sort((a, b) => b.eventDate.localeCompare(a.eventDate));
-    const selectedFfc = historyMode
-      ? allHistoryEvents.slice(historyBatch * 8, (historyBatch + 1) * 8).map((e) => ({ ...e, orgCode: 'ffc' }))
-      : [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
+    const selectedFfc = [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
     const uciWindows = [['2024-05-12','2024-05-15'], ['2025-07-28','2025-07-31'], ['2026-07-22','2026-07-25']];
     const uciCandidates = (uciOrg.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' &&
       uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to) && !knownIds.has(e.eventId))
       .sort((a,b) => b.eventDate.localeCompare(a.eventDate));
     const selectedUci = uciCandidates.slice(0,4).map((e) => ({ ...e, orgCode: 'uci' }));
-    const selected = historyMode ? selectedFfc : [...selectedFfc, ...selectedUci];
+    const selected = [...selectedFfc, ...selectedUci];
     let importedEvents = 0, riderCount = 0, resultCount = 0;
     for (const summary of selected) {
       const orgCode = summary.orgCode || 'ffc';
@@ -163,7 +157,7 @@ export default async function handler(req, res) {
       riderCount += riderRows.length;
       resultCount += savedResults.length;
     }
-    return res.status(200).json({ importedEvents, ridersSeen: riderCount, timingResults: resultCount, backfillRemaining: historyMode ? Math.max(0, allHistoryEvents.length - (historyBatch + 1) * 8) : Math.max(0, events.length - knownIds.size - backfill.length), uciBackfillRemaining: Math.max(0, uciWindows.reduce((sum,[from,to]) => sum + (uciOrg.events || []).filter(e => e.eventDate >= from && e.eventDate <= to && e.publish && e.eventType === 'race' && e.sportType === 'bmx' && !knownIds.has(e.eventId)).length,0) - selectedUci.length) });
+    return res.status(200).json({ importedEvents, ridersSeen: riderCount, timingResults: resultCount, backfillRemaining: Math.max(0, events.length - knownIds.size - backfill.length), uciBackfillRemaining: Math.max(0, uciWindows.reduce((sum,[from,to]) => sum + (uciOrg.events || []).filter(e => e.eventDate >= from && e.eventDate <= to && e.publish && e.eventType === 'race' && e.sportType === 'bmx' && !knownIds.has(e.eventId)).length,0) - selectedUci.length) });
   } catch (error) {
     console.error('Sqorz FFC/UCI import failed:', error);
     return res.status(502).json({ message: 'Sqorz import failed. Check server logs.' });

@@ -86,15 +86,11 @@ logout.addEventListener('click', async () => {
   }
 });
 
-const url = new URL(location.href);
-const confirmationCode = url.searchParams.get('code');
-const confirmationError = url.searchParams.has('error');
-if (url.search || url.hash) history.replaceState(null, '', url.pathname);
 try {
-  const data = await request(confirmationCode ? { action: 'confirm', code: confirmationCode } : undefined);
+  const data = await request();
   document.querySelector('#account-modes').hidden = data.signupEnabled !== true;
   showAccount(data.account);
-  showStatus(confirmationError ? 'Ce lien de confirmation est invalide ou a expiré.' : '', confirmationError);
+  showStatus();
 } catch (error) {
   showAccount(null);
   showStatus(error.message, true);

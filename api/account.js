@@ -1,9 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
-
 const ACCESS_COOKIE = '__Host-bmx-account';
 const REFRESH_COOKIE = '__Host-bmx-refresh';
-const CONFIRM_COOKIE = '__Host-bmx-confirm';
-const CONFIRM_URL = 'https://bmxstats-hub.vercel.app/compte.html';
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 
 function cookie(name, value, maxAge) {
@@ -92,7 +88,7 @@ export default async function handler(req, res) {
     if (req.headers.origin !== `https://${req.headers.host}` || !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) {
       return res.status(403).json({ message: 'Requête non autorisée.' });
     }
-    const { action, code } = req.body || {};
+    const { action } = req.body || {};
     if (action === 'signup' && !signupEnabled) {
       return res.status(403).json({ message: 'Les inscriptions sont temporairement suspendues.' });
     }
@@ -105,21 +101,6 @@ export default async function handler(req, res) {
         clearSession();
       }
       return res.status(200).json({ account: null });
-    }
-    if (action === 'confirm') {
-      const verifier = readCookie(req, CONFIRM_COOKIE);
-      if (!verifier || typeof code !== 'string' || !/^[\w-]{20,128}$/.test(code)) {
-        return res.status(400).json({ message: 'Confirme ton adresse depuis le lien reçu, puis connecte-toi.' });
-      }
-      const { response, data } = await auth('token?grant_type=pkce', { auth_code: code, code_verifier: verifier });
-      const cleared = cookie(CONFIRM_COOKIE, '', 0);
-      if (!response.ok || !data?.access_token || !data.refresh_token || !data.user?.id) {
-        res.setHeader('Set-Cookie', cleared);
-        if (response.status === 429 || response.status >= 500) return providerError(res, response, data);
-        return res.status(400).json({ message: 'Ce lien a expiré ou a déjà été utilisé. Tu peux te connecter si ton adresse est confirmée.' });
-      }
-      res.setHeader('Set-Cookie', [...sessionCookies(data), cleared]);
-      return res.status(200).json({ account: account(data.user) });
     }
     if (action !== 'login' && action !== 'signup') return res.status(400).json({ message: 'Action inconnue.' });
     const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
@@ -145,26 +126,20 @@ export default async function handler(req, res) {
       return res.status(400).json({ message: 'Saisis ton prénom et ton nom (80 caractères maximum chacun).' });
     }
     if (password.length < 8) return res.status(400).json({ message: 'Choisis un mot de passe d’au moins 8 caractères.' });
-    const verifier = randomBytes(32).toString('base64url');
-    const challenge = createHash('sha256').update(verifier).digest('base64url');
-    const { response, data } = await auth('signup?redirect_to=' + encodeURIComponent(CONFIRM_URL), {
+    const { response, data } = await auth('signup', {
       email, password,
       data: { first_name: firstName, last_name: lastName },
-      code_challenge: challenge,
-      code_challenge_method: 's256',
     });
     if (data?.error_code === 'weak_password') return res.status(400).json({ message: 'Choisis un mot de passe plus difficile à deviner.' });
     if (data?.error_code === 'email_address_invalid') return res.status(400).json({ message: 'Vérifie ton adresse e-mail.' });
-    if (data?.error_code === 'email_address_not_authorized') {
-      return res.status(503).json({ message: 'L’envoi des confirmations par e-mail est indisponible pour cette adresse.' });
+    if (['user_already_exists', 'email_exists'].includes(data?.error_code)) {
+      return res.status(409).json({ message: 'Un compte utilise déjà cette adresse e-mail. Connecte-toi.' });
     }
     if (response.ok && data?.access_token && data.refresh_token && data.user?.id) {
       res.setHeader('Set-Cookie', sessionCookies(data));
       return res.status(201).json({ account: account(data.user) });
     }
-    if (!response.ok && !['user_already_exists', 'email_exists'].includes(data?.error_code)) return providerError(res, response, data);
-    res.setHeader('Set-Cookie', cookie(CONFIRM_COOKIE, verifier, 24 * 60 * 60));
-    return res.status(202).json({ message: 'Si cette adresse peut être inscrite, un lien de confirmation te sera envoyé. Si tu as déjà un compte, connecte-toi.' });
+    return providerError(res, response, data);
   } catch {
     return res.status(503).json({ message: 'Le service de compte est momentanément indisponible.' });
   }

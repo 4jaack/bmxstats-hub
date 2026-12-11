@@ -1,4 +1,5 @@
 import { riderUrl } from './src/urls.js';
+import { hideOverlappingLabels, observeChartWidth } from './src/chart-labels.js';
 
 const riderLink = document.querySelector('#daily-rider');
 const details = document.querySelector('#daily-rider-details');
@@ -6,6 +7,7 @@ const status = document.querySelector('#daily-rider-status');
 const chart = document.querySelector('#daily-rider-chart');
 const seconds = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const eventDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'UTC' });
+let dailyFeature;
 
 function svg(tag, attributes = {}, text = '') {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -16,6 +18,7 @@ function svg(tag, attributes = {}, text = '') {
 
 function render(feature) {
   const point = feature.point === 'start' ? 'Départ' : 'Tour complet';
+  const eventLabel = eventDate.format(new Date(feature.eventDate));
   const attempts = feature.attempts.map(({ label, timeMs }, i) => ({ label: label || 'M' + (i + 1), timeMs }));
   const values = attempts.map(({ timeMs }) => timeMs);
   const best = Math.min(...values);
@@ -23,9 +26,12 @@ function render(feature) {
   const padding = Math.max(10, (worst - best) * 0.1);
   const lower = Math.max(0, best - padding);
   const upper = worst + padding;
-  const x = i => 72 + 368 * i / (attempts.length - 1);
+  chart.removeAttribute('hidden');
+  const width = Math.max(300, Math.min(470, chart.clientWidth));
+  const left = 93, right = 23;
+  chart.setAttribute('viewBox', '0 0 ' + width + ' 188');
+  const x = i => left + (width - left - right) * i / (attempts.length - 1);
   const y = ms => 28 + (upper - ms) * 122 / (upper - lower);
-  const step = Math.ceil(attempts.length / 8);
 
   const title = svg('title', { id: 'daily-chart-title' }, point + ' · ' + feature.name);
   const description = svg('desc', { id: 'daily-chart-description' },
@@ -34,8 +40,8 @@ function render(feature) {
   axes.append(svg('text', { x: 14, y: 89, transform: 'rotate(-90 14 89)', 'text-anchor': 'middle', class: 'preview-axis-title' }, 'Temps (s)'));
   for (const level of [upper, (upper + lower) / 2, lower]) {
     axes.append(
-      svg('line', { x1: 67, x2: 453, y1: y(level), y2: y(level), class: 'preview-grid' }),
-      svg('text', { x: 59, y: y(level) + 4, 'text-anchor': 'end', class: 'preview-time' }, seconds.format(level / 1000)),
+      svg('line', { x1: left - 4, x2: width - right + 4, y1: y(level), y2: y(level), class: 'preview-grid' }),
+      svg('text', { x: left - 10, y: y(level) + 5, 'text-anchor': 'end', class: 'preview-time' }, seconds.format(level / 1000)),
     );
   }
 
@@ -49,19 +55,17 @@ function render(feature) {
     const dot = svg('circle', { cx: x(i), cy: y(timeMs), r: 4 });
     dot.append(svg('title', {}, label + ' · ' + seconds.format(timeMs / 1000) + ' s'));
     points.append(dot);
-    if (i % step === 0 || i === attempts.length - 1) {
-      labels.append(svg('text', { x: x(i), y: 174 }, label));
-    }
+    labels.append(svg('text', { x: x(i), y: 174 }, label));
   });
 
   riderLink.textContent = feature.name;
   riderLink.href = riderUrl(feature.riderId);
-  details.textContent = [feature.event, eventDate.format(new Date(feature.eventDate)), point].join(' · ');
+  details.textContent = [feature.event, eventLabel, point].join(' · ');
   chart.replaceChildren(title, description, axes, path, points, labels);
+  hideOverlappingLabels(chart, '.preview-round text');
   status.hidden = true;
   riderLink.hidden = false;
   details.hidden = false;
-  chart.removeAttribute('hidden');
 }
 
 async function loadFeaturedRider() {
@@ -70,6 +74,7 @@ async function loadFeaturedRider() {
     const { feature } = await response.json();
     if (!response.ok || !(feature?.attempts?.length >= 2)) throw new Error('Données indisponibles');
     render(feature);
+    dailyFeature = feature;
     const remaining = Date.parse(feature.refreshAt) - Date.now();
     window.setTimeout(loadFeaturedRider, remaining > 0 ? remaining + 1000 : 60000);
   } catch {
@@ -78,4 +83,7 @@ async function loadFeaturedRider() {
   }
 }
 
+observeChartWidth(chart, () => {
+  if (dailyFeature) render(dailyFeature);
+});
 loadFeaturedRider();

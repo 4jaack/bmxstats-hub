@@ -98,16 +98,31 @@
     column-gap: 8px;
   }
 
+  .site-header .brand {
+    gap: 6px;
+  }
+
   .site-header .brand span {
-    display: none;
+    font-size: clamp(13px, 3.8vw, 16px);
   }
 
   .site-header .brand img {
-    width: 56px;
+    width: clamp(44px, 14vw, 56px);
   }
 
   .site-nav {
-    gap: 10px;
+    gap: 8px;
+  }
+
+  .site-nav-link[href="/classement.html"] {
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .site-nav-link[href="/classement.html"] {
+    padding-inline: 6px;
+    font-size: 12px;
   }
 }
 

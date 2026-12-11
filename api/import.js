@@ -3,8 +3,7 @@ const SQORZ = 'https://our.sqorz.com';
 const BATCH_SIZE = 400;
 
 export default async function handler(req, res) {
-  const historyTokenValid = process.env.FFC_HISTORY_IMPORT_TOKEN && req.query?.history_token === process.env.FFC_HISTORY_IMPORT_TOKEN;
-  if (!historyTokenValid && (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}` || !process.env.CRON_SECRET)) {
+  if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}` || !process.env.CRON_SECRET) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
   const base = process.env.SUPABASE_URL;
@@ -41,22 +40,15 @@ export default async function handler(req, res) {
     const events = (org.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' && e.eventId)
       .sort((a, b) => b.eventDate.localeCompare(a.eventDate));
     // Revisit recent events for late result changes, then work backward through history in small chunks.
-    const historyMode = Boolean(historyTokenValid && req.query?.history_batch !== undefined);
-    const historyBatch = Math.max(0, Number.parseInt(req.query?.history_batch || '0', 10) || 0);
-    const historyBatchSize = 8;
-    const historyEvents = events.filter((e) => e.eventDate >= '2023-01-01' && e.eventDate < '2026-01-01')
-      .sort((a, b) => a.eventDate.localeCompare(b.eventDate) || String(a.eventName).localeCompare(String(b.eventName)));
     const recent = events.slice(0, 5);
     const backfill = events.slice(5).filter((e) => !knownIds.has(e.eventId)).slice(0, 8);
     const openNormandie = events.find((e) => /OPEN DE NORMANDIE 2026/i.test(e.eventName || '')) || { eventId: '6996ddc7671918eed59b2985', eventName: 'OPEN DE NORMANDIE 2026', eventDate: '2026-02-28' };
-    const selectedFfc = historyMode
-      ? historyEvents.slice(historyBatch * historyBatchSize, (historyBatch + 1) * historyBatchSize).map((e) => ({ ...e, orgCode: 'ffc' }))
-      : [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
+    const selectedFfc = [...new Map([...recent, ...backfill, openNormandie].map((e) => [e.eventId, { ...e, orgCode: 'ffc' }])).values()];
     const uciWindows = [['2024-05-12','2024-05-15'], ['2025-07-28','2025-07-31'], ['2026-07-22','2026-07-25']];
     const uciCandidates = (uciOrg.events || []).filter((e) => e.publish && e.eventType === 'race' && e.sportType === 'bmx' &&
       uciWindows.some(([from,to]) => e.eventDate >= from && e.eventDate <= to) && !knownIds.has(e.eventId))
       .sort((a,b) => b.eventDate.localeCompare(a.eventDate));
-    const selectedUci = historyMode ? [] : uciCandidates.slice(0,4).map((e) => ({ ...e, orgCode: 'uci' }));
+    const selectedUci = uciCandidates.slice(0,4).map((e) => ({ ...e, orgCode: 'uci' }));
     const selected = [...selectedFfc, ...selectedUci];
     let importedEvents = 0, riderCount = 0, resultCount = 0;
     for (const summary of selected) {
@@ -121,7 +113,7 @@ export default async function handler(req, res) {
       const knownTrack = [
         ['SAINT-QUENTIN-EN-YVELINES', /SAINT[- ]?QUENTIN|\bSQY\b|YVELINES/],
         ['SAINT-ÉTIENNE', /SAINT[- ]?ETIENNE|ST[- ]?ETIENNE/],
-        ['CHÂLETTE-SUR-LOING', /CHALETTE/], ['LA CHAPELLE', /LA CHAPELLE/],
+        ['CHÂLETTE-SUR-LOING', /CHALETTE/], ['LA CHAPELLE', /LA CHAPELLE/], ['AVENSAN', /AVENSAN/], ['DESCARTES', /DESCARTES/],
         ['BESANÇON', /BESANCON/], ['COMPIÈGNE', /COMPIEGNE/], ['TRÉGUEUX', /TREGUEUX/],
         ['GUIPAVAS', /GUIPAVAS/], ['LIMOGES', /LIMOGES/], ['COURNON', /COURNON/],
         ['CHARTRES', /CHARTRES/], ['LEMPDES', /LEMPDES/], ['MACHECOUL', /MACHECOUL/],

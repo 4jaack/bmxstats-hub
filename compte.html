@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f3f5ef">
+  <link rel="icon" href="/logo-bmxstats-hub.png">
+  <title>Mon compte — bmxstats-hub</title>
+  <style>
+    :root{--ink:#17231e;--muted:#596760;--paper:#f3f5ef;--line:#dce2d8;--green:#1f5b42;--lime:#c8f169}
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+    .shell{max-width:1080px;padding:24px;margin:auto}
+    header,.brand{display:flex;align-items:center;gap:12px}
+    header{justify-content:space-between}
+    .brand{color:inherit;text-decoration:none;font-weight:800;letter-spacing:-.03em}
+    .brand img{width:62px;height:36px;object-fit:contain}
+    .back{color:var(--green);font-size:14px;font-weight:700;text-decoration:none}
+    .account{max-width:480px;margin:48px auto;background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:0 12px 40px #17231e0c}
+    h1{margin:0 0 20px;font-size:clamp(30px,7vw,40px);line-height:1.04;letter-spacing:-.06em}
+    .modes{display:flex;gap:6px;padding:4px;background:var(--paper);border-radius:13px;margin-bottom:20px}
+    button,input{font:inherit}
+    button{min-height:44px;border:0;border-radius:10px;font-weight:700;cursor:pointer}
+    .modes button{flex:1;background:transparent;color:var(--green);font-size:14px;padding:8px}
+    .modes [aria-pressed="true"],.submit{background:var(--green);color:white}
+    .submit{width:100%;margin-top:5px}
+    button:disabled{opacity:.55;cursor:wait}
+    button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+    form,fieldset,label{display:grid;gap:6px}
+    form{gap:15px}
+    fieldset{margin:0;padding:0;border:0;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+    label{font-size:14px;font-weight:700}
+    input{border:1px solid var(--line);border-radius:10px;background:#fcfdfb;color:var(--ink);padding:10px 12px;width:100%;min-height:44px}
+    .hint,.status{margin:0;color:var(--muted);font-size:13px}
+    .status:not(:empty){margin-top:15px}
+    .status[data-error="true"]{color:#8e322d}
+    dl{margin:0 0 22px}
+    dt{color:var(--muted);font-size:13px;font-weight:700}
+    dd{margin:2px 0 14px;overflow-wrap:anywhere}
+    .logout{background:var(--lime);color:var(--green);padding:0 16px}
+    @media(max-width:440px){.shell{padding:16px}.account{margin-top:28px;padding:20px}}
+  </style>
+  <script type="module" src="/compte.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <a class="brand" href="/"><img src="/logo-bmxstats-hub.png" alt="">bmxstats-hub</a>
+      <a class="back" href="/">← Accueil</a>
+    </header>
+    <section class="account" aria-labelledby="account-title">
+      <h1 id="account-title">Mon compte</h1>
+      <div id="signed-out" hidden>
+        <div class="modes" role="group" aria-label="Accès au compte">
+          <button type="button" id="login-mode" aria-pressed="true">Connexion</button>
+          <button type="button" id="signup-mode" aria-pressed="false">Créer un compte</button>
+        </div>
+        <form id="account-form" method="post" action="/api/account">
+          <fieldset id="profile-fields" disabled hidden>
+            <label>Prénom <input name="firstName" required maxlength="80" autocomplete="given-name"></label>
+            <label>Nom <input name="lastName" required maxlength="80" autocomplete="family-name"></label>
+          </fieldset>
+          <label>Adresse e-mail <input type="email" name="email" required maxlength="254" autocomplete="username"></label>
+          <label>Mot de passe <input id="password" type="password" name="password" required maxlength="256" autocomplete="current-password"></label>
+          <p class="hint" id="password-hint" hidden>Au moins 8 caractères.</p>
+          <button class="submit" id="account-submit" type="submit">Se connecter</button>
+        </form>
+      </div>
+      <div id="signed-in" hidden>
+        <dl>
+          <dt>Prénom</dt><dd id="first-name"></dd>
+          <dt>Nom</dt><dd id="last-name"></dd>
+          <dt>Adresse e-mail</dt><dd id="email"></dd>
+        </dl>
+        <button type="button" class="logout" id="logout">Se déconnecter</button>
+      </div>
+      <p class="status" id="account-status" role="status">Chargement…</p>
+      <noscript>Active JavaScript pour accéder à ton compte.</noscript>
+    </section>
+  </main>
+</body>
+</html>

@@ -24,15 +24,22 @@ export default async function handler(req, res) {
     });
   };
   try {
-    const [transponders, cursorRows] = await Promise.all([
-      db('rider_transponders?select=transponder_number,rider_id&order=transponder_number.asc&limit=10000'),
-      db('training_import_cursor?select=last_transponder&singleton=eq.true&limit=1'),
-    ]);
-    const unique = [...new Map(transponders.filter(x => /^[A-Z]{2}-\d{5}$/.test(x.transponder_number || '')).map(x => [x.transponder_number, x])).values()];
-    const cursor = cursorRows[0]?.last_transponder || '';
-    let remaining = unique.filter(x => x.transponder_number > cursor);
-    if (!remaining.length) remaining = unique;
-    const batch = remaining.slice(0, BATCH_SIZE);
+    const cursorRows = await db('training_import_cursor?select=last_transponder&singleton=eq.true&limit=1');
+    const cursor = cursorRows[0]?.last_transponder;
+    const readBatch = (after) => {
+      const query = new URLSearchParams({
+        select: 'transponder_number,rider_id',
+        order: 'transponder_number.asc,rider_id.asc',
+        transponder_number: 'match.^[A-Z]{2}-[0-9]{5}$',
+        limit: String(BATCH_SIZE + 1),
+      });
+      if (after) query.append('transponder_number', 'gt.' + after);
+      return db('rider_transponders?' + query);
+    };
+    let remaining = await readBatch(cursor);
+    if (cursor && !remaining.length) remaining = await readBatch();
+    const rows = remaining.slice(0, BATCH_SIZE);
+    const batch = [...new Map(rows.map(row => [row.transponder_number, row])).values()];
     let importedEvents = 0, importedResults = 0, checkedTransponders = 0;
     for (let offset = 0; offset < batch.length; offset += CONCURRENCY) {
       const group = batch.slice(offset, offset + CONCURRENCY);
@@ -93,7 +100,7 @@ export default async function handler(req, res) {
       }
     }
     const last = batch.at(-1)?.transponder_number || null;
-    const finished = remaining.length <= batch.length;
+    const finished = remaining.length <= BATCH_SIZE;
     await upsert('training_import_cursor', [{ singleton: true, last_transponder: finished ? null : last, updated_at: new Date().toISOString() }], 'singleton');
     return res.status(200).json({ checkedTransponders, importedEvents, timingResults: importedResults, nextTransponder: finished ? null : last });
   } catch (error) {

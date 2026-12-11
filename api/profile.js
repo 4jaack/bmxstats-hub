@@ -1,5 +1,7 @@
 import { isPineRiversTrack } from '../lib/my-sqorz.js';
 
+const NOLAN_PARK_MINIMUM_MS = { start: 1700, first_straight: 7500, full_lap: 33000 };
+
 export default async function handler(req, res) {
   const id = String(req.query?.id || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ message: 'Identifiant pilote invalide.' });
@@ -43,7 +45,11 @@ export default async function handler(req, res) {
     const currentClub = String(riders[0].club || '').trim();
     if (currentClub && !clubs.some((name) => name.toLocaleLowerCase() === currentClub.toLocaleLowerCase())) clubs.push(currentClub);
     riders[0].clubs = clubs;
-    return res.status(200).json({ rider: riders[0], results, stats: statsRows[0] || {} });
+    const visibleResults = organization === 'pinerivers'
+      ? results.filter((row) => row.sessions?.track_name !== 'Nolan Park'
+        || row.time_ms >= (NOLAN_PARK_MINIMUM_MS[row.timing_point] ?? 0))
+      : results;
+    return res.status(200).json({ rider: riders[0], results: visibleResults, stats: statsRows[0] || {} });
   } catch {
     return res.status(502).json({ message: 'Lecture du profil impossible.' });
   }

@@ -96,7 +96,6 @@ export default async function handler(req, res) {
           source_person_id: sourceId,
           first_name: orgCode === 'ffc' ? (rider.firstName || existing?.first_name || '') : (existing?.first_name || rider.firstName || ''),
           last_name: orgCode === 'ffc' ? (rider.lastName || existing?.last_name || '') : (existing?.last_name || rider.lastName || ''),
-          club: existing?.club || (orgCode === 'ffc' ? rider.groupName || null : null),
         };
       });
       const savedRiders = await upsert('riders', riderRows, 'source_person_id');

@@ -13,7 +13,7 @@ export default async function handler(req, res) {
         method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ rider_uuid: id }),
       }),
       fetch(`${base}/rest/v1/timing_results?rider_id=eq.${id}&select=id,session_id,timing_point,time_ms,club,rider_class,category,start_grid,source_result_id,race_stage,phase_order,race_order,sessions!inner(title,track_name,session_date,session_type,organization_code,source_url,tracks(name))&sessions.organization_code=eq.${organization}&order=sessions(session_date).desc`, { headers }),
-      fetch(`${base}/rest/v1/timing_results?rider_id=eq.${id}&club=not.is.null&select=club,sessions!inner(session_date,organization_code)&sessions.organization_code=eq.ffc&order=sessions(session_date).asc&limit=10000`, { headers }),
+      fetch(`${base}/rest/v1/timing_results?rider_id=eq.${id}&club=not.is.null&select=club,sessions!inner(session_date,organization_code)&sessions.organization_code=eq.ffc&order=sessions(session_date).desc&limit=10000`, { headers }),
       fetch(`${base}/rest/v1/rpc/get_public_rider_stats_by_org`, {
         method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ rider_uuid: id, requested_org: organization }),
       }),

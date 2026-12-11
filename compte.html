@@ -39,6 +39,14 @@
     dl{margin:0 0 22px}
     dt{color:var(--muted);font-size:13px;font-weight:700}
     dd{margin:2px 0 14px;overflow-wrap:anywhere}
+    .favorites{border-top:1px solid var(--line);margin:0 0 22px;padding-top:16px}
+    .favorites-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+    .favorites-heading h2{margin:0;font-size:20px;letter-spacing:-.03em}
+    .favorites-count{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+    .favorites ul{list-style:none;padding:0;margin:6px 0 0}
+    .favorites li{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:4px 0}
+    .favorites a{display:flex;align-items:center;min-height:44px;min-width:0;overflow-wrap:anywhere;color:var(--green);font-weight:700}
+    .favorites button{background:var(--paper);color:var(--green);padding:0 12px;font-size:13px}
     .logout{background:var(--lime);color:var(--green);padding:0 16px}
     @media(max-width:440px){.shell{padding:16px}.account{margin-top:28px;padding:20px}}
   </style>
@@ -74,6 +82,14 @@
           <dt>Nom</dt><dd id="last-name"></dd>
           <dt>Adresse e-mail</dt><dd id="email"></dd>
         </dl>
+        <section class="favorites" aria-labelledby="favorite-riders-title">
+          <div class="favorites-heading">
+            <h2 id="favorite-riders-title">Mes pilotes</h2>
+            <span class="favorites-count" id="favorite-rider-count"></span>
+          </div>
+          <ul id="favorite-rider-list"></ul>
+          <p class="status" id="favorite-rider-status" role="status"></p>
+        </section>
         <button type="button" class="logout" id="logout">Se déconnecter</button>
       </div>
       <p class="status" id="account-status" role="status">Chargement…</p>

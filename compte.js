@@ -1,3 +1,5 @@
+import { showFavoriteRiders } from './favoris.js';
+
 const form = document.querySelector('#account-form');
 const loginMode = document.querySelector('#login-mode');
 const signupMode = document.querySelector('#signup-mode');
@@ -37,6 +39,7 @@ function showAccount(account) {
   document.querySelector('#first-name').textContent = account?.firstName || '—';
   document.querySelector('#last-name').textContent = account?.lastName || '—';
   document.querySelector('#email').textContent = account?.email || '—';
+  showFavoriteRiders(Boolean(account));
 }
 
 async function request(payload) {

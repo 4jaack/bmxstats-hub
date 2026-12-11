@@ -6,7 +6,7 @@ export default async function handler(req, res) {
 
   try {
     const organization = String(req.query?.org || 'ffc');
-    if (!['ffc', 'uci'].includes(organization)) return res.status(400).json({ message: 'Organisation invalide.' });
+    if (!['ffc', 'uci', 'australia'].includes(organization)) return res.status(400).json({ message: 'Organisation invalide.' });
     const track = String(req.query?.track || '').trim();
     if (track) {
       const point = String(req.query?.point || 'start');
@@ -28,9 +28,15 @@ export default async function handler(req, res) {
       return res.status(200).json({ rankings });
     }
 
-    const response = await fetch(`${base}/rest/v1/sessions?select=track_name&source=eq.sqorz&session_type=eq.competition&organization_code=eq.${organization}&track_name=not.is.null&order=track_name.asc&limit=1000`, { headers });
-    if (!response.ok) return res.status(502).json({ message: 'Liste des pistes momentanément indisponible.' });
-    const sessions = await response.json();
+    const isAustralia = organization === 'australia';
+    const orgCodes = isAustralia ? ['australia', 'pinerivers'] : [organization];
+    const source = isAustralia ? 'my.sqorz' : 'sqorz';
+    const sessionType = isAustralia ? 'training' : 'competition';
+    const responses = await Promise.all(orgCodes.map((code) =>
+      fetch(`${base}/rest/v1/sessions?select=track_name&source=eq.${source}&session_type=eq.${sessionType}&organization_code=eq.${code}&track_name=not.is.null&order=track_name.asc&limit=1000`, { headers })
+    ));
+    if (responses.some((response) => !response.ok)) return res.status(502).json({ message: 'Liste des pistes momentanément indisponible.' });
+    const sessions = (await Promise.all(responses.map((response) => response.json()))).flat();
     const tracks = [...new Set(sessions.map((row) => row.track_name).filter((name) => name && !/chabeuil/i.test(name)))].sort((a, b) => a.localeCompare(b, 'fr'));
     return res.status(200).json({ tracks });
   } catch {

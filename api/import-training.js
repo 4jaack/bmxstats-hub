@@ -1,3 +1,5 @@
+import { isPineRiversTrack } from '../lib/my-sqorz.js';
+
 const MY_SQORZ = 'https://my.sqorz.com';
 const BATCH_SIZE = 60;
 const CONCURRENCY = 10;
@@ -44,37 +46,42 @@ export default async function handler(req, res) {
         checkedTransponders++;
         for (const event of feed.events) {
           const detail = event.trainingDetail;
-          const member = (detail?.members || []).find(x => x.transponder === feed.row.transponder_number);
+          const member = (detail?.members || []).find(x => String(x.transponder || '').toUpperCase() === feed.row.transponder_number.toUpperCase());
           if (!member?.trainingLaps?.length) continue;
           for (const track of detail.tracks || []) {
             const laps = member.trainingLaps.filter(lap => lap.trackId === track.trackId && Array.isArray(lap.lapTimes));
             if (!laps.length) continue;
-            const trackName = String(track.trackName || event.accountName || 'Piste inconnue').trim();
-            const trackRows = await upsert('tracks', [{ name: trackName, source_org_code: 'my.sqorz' }], 'name,source_org_code');
+            const pineRivers = isPineRiversTrack(event, track);
+            const trackName = String(track.trackName || (pineRivers ? 'Nolan Park' : event.accountName || 'Piste inconnue')).trim();
+            const trackRows = await upsert('tracks', [{ name: trackName, source_org_code: pineRivers ? 'pinerivers' : 'my.sqorz' }], 'name,source_org_code');
             const sessionKey = `${detail.eventId}:${track.trackId}`;
             const savedSessions = await upsert('sessions', [{
-              session_type: 'training', title: detail.eventName || 'Entraînement Sqorz', track_name: trackName,
+              session_type: 'training',
+              ...(pineRivers && { organization_code: 'pinerivers' }),
+              title: detail.eventName || 'Entraînement Sqorz', track_name: trackName,
               track_id: trackRows[0]?.id || null, session_date: detail.eventDate || null,
               source: 'my.sqorz', source_event_id: sessionKey, source_url: `${MY_SQORZ}/training/transponder/${encodeURIComponent(feed.row.transponder_number)}`,
             }], 'source,source_event_id');
             const sessionId = savedSessions[0]?.id;
             if (!sessionId) continue;
             const loopNames = (track.trackLoops || []).map(x => String(x.loopName || '').toLowerCase());
+            const firstStraightIndex = loopNames.findIndex(name => /^(c1e|c1|corner1|1ere|premiere)/.test(name));
             const classInfo = (detail.classes || []).find(x => x.classCode === member.classCode);
             const results = [];
             for (const lap of laps) {
+              const lapId = pineRivers ? lap.lapId || lap.startNumber || 'lap' : lap.lapId;
               lap.lapTimes.forEach((value, index) => {
                 const timeMs = Number(value);
                 if (!Number.isFinite(timeMs) || timeMs <= 0 || timeMs > 180000) return;
                 const loopName = loopNames[index] || '';
                 const point = /hill|start|gate|depart/.test(loopName) ? 'start'
-                  : /finish|arriv/.test(loopName) ? 'full_lap'
-                  : /^(c1|corner1|1ere|premiere)/.test(loopName) ? 'first_straight' : null;
+                  : (pineRivers ? index === firstStraightIndex : /^(c1|corner1|1ere|premiere)/.test(loopName)) ? 'first_straight'
+                  : /finish|arriv/.test(loopName) ? 'full_lap' : null;
                 if (!point) return;
                 results.push({
                   session_id: sessionId, rider_id: feed.row.rider_id, timing_point: point, time_ms: Math.round(timeMs),
                   rider_class: classInfo?.className || member.classCode || 'Entraînement',
-                  category: classInfo?.classType || null, source_result_id: `${lap.lapId}:${track.trackId}:${index}`,
+                  category: classInfo?.classType || null, source_result_id: `${lapId}:${track.trackId}:${index}`,
                   race_stage: null, phase_order: 0, race_order: Number(lap.startNumber) || null,
                 });
               });

@@ -1,5 +1,17 @@
 # Rider Timed Data
 
+## Essai Vue 3
+
+La branche `test/vue-bmxstats-hub` compile les quatre pages avec Vite. Elle utilise Vue pour l’en-tête et la recherche pilote sur l’accueil, le classement et les fiches pilotes. Les autres vues utilisent encore le JavaScript du site existant.
+
+```sh
+npm ci
+npm run dev
+npm run build
+```
+
+Le serveur Vite affiche les pages en local. L’aperçu Vercel sert aussi les API du dossier `api/` et utilise les variables de son environnement Preview. Les fonctions qui importent les chronos continuent d’être planifiées pour le déploiement de production.
+
 Première base de site pour une recherche publique de chronos BMX. La page affiche les événements publiés par l’organisation FFC de Sqorz et prévoit la recherche pilote par nom ou transpondeur.
 
 ## État

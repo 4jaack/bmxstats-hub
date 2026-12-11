@@ -1,3 +1,5 @@
+import { isPineRiversTrack } from '../lib/my-sqorz.js';
+
 export default async function handler(req, res) {
   const id = String(req.query?.id || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ message: 'Identifiant pilote invalide.' });
@@ -80,12 +82,9 @@ async function importPineRiversTraining(base, serviceKey, riderId, transponders)
     for (const event of feed.events) {
       const detail = event.trainingDetail;
       if (!detail?.eventId) continue;
-      const pineRiversAccount = /pine rivers/i.test(String(event.accountName || ''));
       const member = (detail.members || []).find((item) => String(item.transponder || '').toUpperCase() === feed.number.toUpperCase());
       if (!member?.trainingLaps?.length) continue;
-      const tracks = (detail.tracks || []).filter((track) =>
-        pineRiversAccount || /nolan park/i.test(String(track.trackName || ''))
-      );
+      const tracks = (detail.tracks || []).filter((track) => isPineRiversTrack(event, track));
       for (const track of tracks) {
         const trackName = String(track.trackName || 'Nolan Park').trim();
         const trackRows = await upsert('tracks', [{ name: trackName, source_org_code: 'pinerivers' }], 'name,source_org_code');

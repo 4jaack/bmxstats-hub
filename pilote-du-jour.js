@@ -14,7 +14,6 @@ function svg(tag, attributes = {}, text = '') {
 
 function render(feature) {
   const point = feature.point === 'start' ? 'Départ' : 'Tour complet';
-  const position = feature.position === 1 ? '1re place' : feature.position + 'e place';
   const attempts = feature.attempts.map(({ label, timeMs }, i) => ({ label: label || 'M' + (i + 1), timeMs }));
   const values = attempts.map(({ timeMs }) => timeMs);
   const best = Math.min(...values);
@@ -55,7 +54,7 @@ function render(feature) {
 
   riderLink.textContent = feature.name;
   riderLink.href = '/pilote.html?id=' + encodeURIComponent(feature.riderId) + '&org=ffc';
-  details.textContent = [feature.event, eventDate.format(new Date(feature.eventDate)), point, position].join(' · ');
+  details.textContent = [feature.event, eventDate.format(new Date(feature.eventDate)), point].join(' · ');
   chart.replaceChildren(title, description, axes, path, points, labels);
   status.hidden = true;
   riderLink.hidden = false;

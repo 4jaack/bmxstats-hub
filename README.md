@@ -4,13 +4,12 @@ Première base de site pour une recherche publique de chronos BMX. La page affic
 
 ## État
 
-- La liste des événements vient en direct de `https://our.sqorz.com/json/org/ffc` via `api/events.js`.
+- La liste des événements vient de `https://our.sqorz.com/json/org/ffc` via `api/events.js`.
 - La recherche de pilote est câblée sur la fonction RPC Supabase `search_riders`.
 - Les profils et chronos ne sont pas préremplis. Aucun résultat fictif n’est utilisé.
 - L’import FFC est planifié une fois par jour. Il revisite les cinq événements les plus récents et traite huit événements historiques par passage jusqu’au rattrapage complet.
 - Les compétitions importent `hillTime` (première ligne droite / butte) et `time` (tour complet). Le flux FFC examiné ne donne pas un temps distinct de départ ; cette case reste donc vide.
 - Le schéma conserve catégorie et grille de départ pour permettre plus tard des classements comparables par piste.
-- Les numéros de transpondeur sont cachés du public : ils ne servent qu’à retrouver la fiche du pilote.
 - L’API publique d’organisation documentée par Sqorz fournit l’index et le détail événement, avec un délai de mise à jour annoncé d’environ 30 secondes. L’import des lignes de résultats et les données d’entraînement restent à raccorder après confirmation de leurs endpoints/champs.
 
 ## Déploiement Vercel

@@ -21,7 +21,7 @@
       <label>Chronométrage<select id="point"><option value="start">Départ</option><option value="full_lap">Tour complet</option></select></label>
       <label>Affichage<select id="mode"><option value="mixed">Toutes catégories mélangées</option><option value="classes">Par catégorie</option></select></label>
       <label id="category-filter" hidden>Catégorie<select id="category"><option value="all">Toutes les catégories</option></select></label>
-      <p class="note">Meilleur temps de chaque pilote. À La Chapelle et Troyes, les Élites restent séparés au départ.</p>
+      <p class="note">Meilleur temps de chaque pilote. Au départ à Compiègne, Troyes, La Chapelle et Sarrians : butte 8 m pour Elite et U19 (H/F), butte 5 m pour les autres catégories.</p>
     </section>
     <div class="list-head"><div id="state" class="state">Chargement des classements…</div><button id="toggle-list" class="toggle" type="button" aria-label="Masquer les classements" aria-expanded="true" title="Masquer les classements">▾</button></div><div id="rankings"></div>
   </main>
@@ -44,9 +44,9 @@
       const mixed=modeSelect.value==='mixed';
       if(mixed){const bestByRider=new Map();for(const r of filtered){const previous=bestByRider.get(r.rider_id);if(!previous||Number(r.best_time_ms)<Number(previous.best_time_ms))bestByRider.set(r.rider_id,r)}filtered=[...bestByRider.values()]}
       if(!filtered.length){container.innerHTML='';state.hidden=false;state.textContent='Aucun chrono de classement pour cette sélection.';return}state.hidden=true;let output=[];
-      const special=mixed&&pointSelect.value==='start'&&/chapelle|troyes/i.test(trackSelect.value);
+      const special=mixed&&pointSelect.value==='start'&&/chapelle|troyes|compi[eè]gne|sarrians/i.test(trackSelect.value);
       if(mixed&&!special)output.push(renderTable(filtered,'Toutes catégories mélangées',true,output.length));
-      else if(mixed){const groups=new Map(),others=[];for(const r of filtered){const key=mixGroup(r);if(key){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)}else others.push(r)}for(const [k,v] of groups)output.push(renderTable(v,k,true,output.length));if(others.length)output.push(renderTable(others,'Autres catégories mélangées',true,output.length))}
+      else if(mixed){const groups=new Map(),others=[];for(const r of filtered){const key=mixGroup(r);if(key){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)}else others.push(r)}for(const [k,v] of groups)output.push(renderTable(v,'Butte 8 m · '+k,true,output.length));if(others.length)output.push(renderTable(others,'Butte 5 m · Autres catégories',true,output.length))}
       else{const groups=new Map();for(const r of filtered){const k=r.rider_class||'Non classé';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}for(const [k,v] of groups)output.push(renderTable(v,k,false,output.length))}
       container.innerHTML=output.join('')}
     container.addEventListener('click',e=>{const b=e.target.closest('.group-toggle');if(!b)return;const open=b.getAttribute('aria-expanded')==='true',target=document.getElementById(b.dataset.target);b.setAttribute('aria-expanded',String(!open));b.setAttribute('aria-label',open?'Afficher cette liste':'Masquer cette liste');b.title=open?'Afficher cette liste':'Masquer cette liste';target.hidden=open});

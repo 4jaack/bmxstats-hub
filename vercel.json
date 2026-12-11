@@ -2,6 +2,12 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/pilotes/:id([a-fA-F0-9-]{36})", "destination": "/pilote" },
+    { "source": "/classements", "destination": "/classement" },
+    { "source": "/classements/:track([a-z0-9-]+)", "destination": "/classement" }
+  ],
   "crons": [
     {
       "path": "/api/import",

@@ -12,11 +12,11 @@ defineProps({ page: { type: String, required: true } });
   <RiderSearch v-if="page === 'rankings'" variant="rankings" />
   <RiderSearch v-if="page === 'profile'" variant="profile" />
   <nav class="site-nav" aria-label="Navigation principale">
-    <a v-if="page === 'home' || page === 'profile'" class="site-nav-link" href="/classement.html">Classement</a>
+    <a v-if="page === 'home' || page === 'profile'" class="site-nav-link" href="/classements">Classement</a>
     <a v-if="page === 'account'" class="site-nav-link" href="/">← Accueil</a>
     <a
       class="account-link"
-      href="/compte.html"
+      href="/compte"
       aria-label="Mon compte"
       :aria-current="page === 'account' ? 'page' : null"
       title="Mon compte"

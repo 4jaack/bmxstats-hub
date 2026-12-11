@@ -1,3 +1,5 @@
+import { riderUrl } from './src/urls.js';
+
 const riderLink = document.querySelector('#daily-rider');
 const details = document.querySelector('#daily-rider-details');
 const status = document.querySelector('#daily-rider-status');
@@ -53,7 +55,7 @@ function render(feature) {
   });
 
   riderLink.textContent = feature.name;
-  riderLink.href = '/pilote.html?id=' + encodeURIComponent(feature.riderId) + '&org=ffc';
+  riderLink.href = riderUrl(feature.riderId);
   details.textContent = [feature.event, eventDate.format(new Date(feature.eventDate)), point].join(' · ');
   chart.replaceChildren(title, description, axes, path, points, labels);
   status.hidden = true;

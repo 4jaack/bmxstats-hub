@@ -1,3 +1,5 @@
+import { riderUrl } from './src/urls.js';
+
 async function requestFavorites(payload, signal) {
   const response = await fetch('/api/favorites', payload ? {
     method: 'POST',
@@ -77,8 +79,7 @@ export async function showFavoriteRiders(signedIn) {
       const row = document.createElement('li');
       const link = document.createElement('a');
       const remove = document.createElement('button');
-      const params = new URLSearchParams({ id: rider.rider_id, org: rider.organization_code });
-      link.href = `/pilote.html?${params}`;
+      link.href = riderUrl(rider.rider_id, rider.organization_code);
       link.textContent = name;
       remove.type = 'button';
       remove.textContent = 'Retirer';

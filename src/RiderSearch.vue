@@ -1,5 +1,6 @@
 <script setup>
 import { onBeforeUnmount, ref } from 'vue';
+import { riderUrl } from './urls.js';
 
 const props = defineProps({ variant: { type: String, required: true } });
 const query = ref('');
@@ -8,10 +9,6 @@ const message = ref('');
 let activeRequest;
 
 onBeforeUnmount(() => activeRequest?.abort());
-
-function riderHref(id) {
-  return '/pilote.html?id=' + encodeURIComponent(id);
-}
 
 function riderName(rider) {
   return rider.display_name || [rider.first_name, rider.last_name].filter(Boolean).join(' ') || 'Pilote';
@@ -61,7 +58,7 @@ async function search() {
     </form>
     <div class="search-status" id="search-status" role="status" :style="{ display: message ? 'block' : '' }">{{ message }}</div>
     <div class="results" id="results">
-      <a v-for="rider in riders" :key="rider.id" class="result-card" :href="riderHref(rider.id)">
+      <a v-for="rider in riders" :key="rider.id" class="result-card" :href="riderUrl(rider.id)">
         <span><strong>{{ riderName(rider) }}</strong><small>{{ rider.club || 'Pilote' }}</small></span>
         <span class="badge">Voir le profil ↗</span>
       </a>
@@ -72,7 +69,7 @@ async function search() {
     <button type="submit" aria-label="Rechercher">⌕</button>
     <div class="ranking-search-results" id="ranking-search-results">
       <p v-if="message" role="status">{{ message }}</p>
-      <a v-for="rider in riders" :key="rider.id" :href="riderHref(rider.id)">{{ riderName(rider) }}</a>
+      <a v-for="rider in riders" :key="rider.id" :href="riderUrl(rider.id)">{{ riderName(rider) }}</a>
     </div>
   </form>
   <div v-else class="profile-search site-header-search">
@@ -82,7 +79,7 @@ async function search() {
       <button type="submit" aria-label="Rechercher" title="Rechercher">⌕</button>
     </form>
     <div class="profile-search-results" id="rider-results">
-      <a v-for="rider in riders" :key="rider.id" :href="riderHref(rider.id)">
+      <a v-for="rider in riders" :key="rider.id" :href="riderUrl(rider.id)">
         <strong>{{ riderName(rider) }}</strong><small v-if="rider.club"> · {{ rider.club }}</small>
       </a>
     </div>

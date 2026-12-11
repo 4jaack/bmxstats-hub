@@ -1,4 +1,18 @@
-const id=new URLSearchParams(location.search).get('id'),organization=document.querySelector('#organization'),state=document.querySelector('#state'),session=document.querySelector('#session'),point=document.querySelector('#point'),track=document.querySelector('#track'),tablewrap=document.querySelector('#tablewrap'),statsPanel=document.querySelector('#profile-stats');let data=[];const requestedOrganization=new URLSearchParams(location.search).get('org');organization.value=['ffc','uci','pinerivers','usabmx'].includes(requestedOrganization)?requestedOrganization:'ffc';if(organization.value==='usabmx')point.value='full_lap';organization.addEventListener('change',()=>{const u=new URL(location.href);u.searchParams.set('org',organization.value);location.href=u});const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function categoryLabel(value){return String(value??"").replace(/\s+national(e)?\b/ig,"").replace(/\s+/g," ").trim()||"—"};const labels={start:'Départ',first_straight:'Première ligne droite',full_lap:'Tour complet',other:'Autre'};
+import { riderPath, riderUrl } from './urls.js';
+
+const currentUrl = new URL(location.href);
+const pathRiderId = currentUrl.pathname.match(riderPath)?.[1];
+const id = pathRiderId || currentUrl.searchParams.get('id');
+if (!pathRiderId && id) {
+  const canonicalPath = riderUrl(id);
+  if (riderPath.test(canonicalPath)) {
+    currentUrl.pathname = canonicalPath;
+    currentUrl.searchParams.delete('id');
+    history.replaceState(null, '', currentUrl);
+  }
+}
+
+const organization=document.querySelector('#organization'),state=document.querySelector('#state'),session=document.querySelector('#session'),point=document.querySelector('#point'),track=document.querySelector('#track'),tablewrap=document.querySelector('#tablewrap'),statsPanel=document.querySelector('#profile-stats');let data=[];const requestedOrganization=currentUrl.searchParams.get('org');organization.value=['ffc','uci','pinerivers','usabmx'].includes(requestedOrganization)?requestedOrganization:'ffc';if(organization.value==='usabmx')point.value='full_lap';organization.addEventListener('change',()=>{const u=new URL(location.href);if(organization.value==='ffc')u.searchParams.delete('org');else u.searchParams.set('org',organization.value);location.href=u});const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function categoryLabel(value){return String(value??"").replace(/\s+national(e)?\b/ig,"").replace(/\s+/g," ").trim()||"—"};const labels={start:'Départ',first_straight:'Première ligne droite',full_lap:'Tour complet',other:'Autre'};
 const sessionOptions=Array.from(session.options,option=>[option.value,option.text]);
 const pointOptions=Array.from(point.options,option=>[option.value,option.text]);
 const trackNameOf=row=>row.sessions?.tracks?.name||row.sessions?.track_name;
